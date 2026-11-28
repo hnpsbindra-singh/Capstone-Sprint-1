@@ -3946,7 +3946,7 @@ input, textarea, select {
 /* Improve tap target sizes on mobile (WCAG 2.5.5) while safeguarding compact controls */
 @media (pointer: coarse) {
   .btn, .rp-btn, .action-btn, .mobile-nav-link,
-  button:not(.app-lang-btn):not(.compact-btn):not(.tag-btn):not(.btn-icon-xs):not(.auth-eye-btn):not(.dt-id-chip):not(.dt-page-btn):not(.dt-density-btn):not(.hud-map-btn):not(.heatmap-filter-chip):not(.pin-copy-btn):not(.modal-close-btn):not(.search-clear-btn):not(.drawer-close-btn),
+  button:not(.app-lang-btn):not(.compact-btn):not(.tag-btn):not(.btn-icon-xs):not(.auth-eye-btn):not(.dt-id-chip):not(.dt-page-btn):not(.dt-density-btn):not(.hud-map-btn):not(.heatmap-filter-chip):not(.pin-copy-btn):not(.modal-close-btn):not(.search-clear-btn):not(.drawer-close-btn):not(.heatmap-copy-btn):not(.legend-toggle-btn),
   a.btn, a.rp-btn,
   input[type="checkbox"], input[type="radio"] {
     min-height: 44px;
@@ -6918,6 +6918,344 @@ body:has(.fab-button) .scroll-to-top-btn,
   color: #64748b;
   margin-top: 1px;
 }
+
+/* ==========================================================================
+   HEATMAP VISUAL UPGRADES: FLOATING CONTROLS, PULSE, DARK GLASS, METERS
+   ========================================================================== */
+
+.heatmap-command-container.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  border-radius: 0;
+  border: none;
+  height: 100dvh;
+  width: 100vw;
+}
+
+.heatmap-command-container.is-fullscreen .heatmap-viewport-wrapper {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.heatmap-hud-btn-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Floating pills inside map viewport */
+.heatmap-float-pill {
+  position: absolute;
+  top: 14px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.1);
+}
+
+.heatmap-float-filters {
+  left: 14px;
+  max-width: calc(100% - 280px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.heatmap-float-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.heatmap-float-styles {
+  right: 14px;
+}
+
+.heatmap-float-label {
+  display: inline-flex;
+  align-items: center;
+  color: #64748b;
+  padding: 0 4px 0 6px;
+}
+
+.heatmap-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Critical animated radar pulse on SVG CircleMarker */
+@keyframes criticalSectorPulse {
+  0%, 100% {
+    stroke-opacity: 0.95;
+    fill-opacity: 0.32;
+  }
+  50% {
+    stroke-opacity: 0.3;
+    fill-opacity: 0.12;
+  }
+}
+
+.leaflet-interactive.heatmap-critical-pulse {
+  animation: criticalSectorPulse 1.8s ease-in-out infinite;
+}
+
+/* Collapsible Legend */
+.legend-toggle-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  margin-bottom: 0.45rem;
+}
+
+.heatmap-tactical-legend.is-collapsed {
+  padding: 0.45rem 0.75rem;
+}
+
+.heatmap-tactical-legend.is-collapsed .legend-toggle-btn {
+  margin-bottom: 0;
+}
+
+/* Copy coordinates mini button */
+.heatmap-copy-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 120ms ease;
+}
+
+.heatmap-copy-btn:hover {
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.heatmap-copy-btn.is-copied {
+  color: #15803d;
+  border-color: #86efac;
+  background: #ecfdf5;
+}
+
+/* Drawer upgrades */
+.drawer-subtitle {
+  display: block;
+  font-size: 0.68rem;
+  color: #64748b;
+  margin-top: 1px;
+}
+
+.drawer-score-num {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+}
+
+.drawer-severity-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  margin-bottom: 0.45rem;
+}
+
+.drawer-severity-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 250ms ease;
+}
+
+.drawer-card-geo {
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+
+.drawer-zone-card.is-active {
+  border-color: #0284c7;
+  background: #f0f9ff;
+  box-shadow: 0 2px 10px rgba(2, 132, 199, 0.14);
+}
+
+/* Popup severity meter */
+.popup-meter-track {
+  width: 100%;
+  height: 3px;
+  background: #e2e8f0;
+}
+
+.popup-meter-fill {
+  height: 100%;
+}
+
+.heatmap-empty-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #09090b;
+  margin-bottom: 0.25rem;
+}
+
+.heatmap-empty-desc {
+  font-size: 0.78rem;
+  color: #64748b;
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* ── Dark-Glass Adaptive Overlays (Command Dark & Satellite) ── */
+.heatmap-theme-dark .heatmap-float-pill,
+.heatmap-theme-dark .heatmap-tactical-legend,
+.heatmap-theme-dark .heatmap-empty-overlay {
+  background: rgba(15, 23, 42, 0.86);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #f8fafc;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+.heatmap-theme-dark .heatmap-float-label,
+.heatmap-theme-dark .legend-head,
+.heatmap-theme-dark .heatmap-empty-desc {
+  color: #cbd5e1;
+}
+
+.heatmap-theme-dark .heatmap-empty-title {
+  color: #f8fafc;
+}
+
+.heatmap-theme-dark .heatmap-filter-chip,
+.heatmap-theme-dark .hud-map-btn {
+  background: rgba(30, 41, 59, 0.75);
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #e2e8f0;
+}
+
+.heatmap-theme-dark .heatmap-filter-chip:hover,
+.heatmap-theme-dark .hud-map-btn:hover {
+  background: rgba(51, 65, 85, 0.9);
+  color: #ffffff;
+}
+
+.heatmap-theme-dark .heatmap-filter-chip.active-chip,
+.heatmap-theme-dark .hud-map-btn.active-map-btn {
+  background: #f8fafc !important;
+  color: #0f172a !important;
+  border-color: #f8fafc !important;
+}
+
+.heatmap-theme-dark .heatmap-zone-drawer {
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-left-color: rgba(148, 163, 184, 0.24);
+  color: #f8fafc;
+}
+
+.heatmap-theme-dark .drawer-header {
+  border-bottom-color: rgba(148, 163, 184, 0.2);
+  color: #f8fafc;
+}
+
+.heatmap-theme-dark .drawer-subtitle,
+.heatmap-theme-dark .drawer-card-geo,
+.heatmap-theme-dark .drawer-card-sub,
+.heatmap-theme-dark .drawer-close-btn {
+  color: #cbd5e1;
+}
+
+.heatmap-theme-dark .drawer-zone-card {
+  background: rgba(30, 41, 59, 0.72);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.heatmap-theme-dark .drawer-zone-card:hover {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: #38bdf8;
+}
+
+.heatmap-theme-dark .drawer-zone-card.is-active {
+  background: rgba(2, 132, 199, 0.22);
+  border-color: #38bdf8;
+}
+
+.heatmap-theme-dark .drawer-severity-bar {
+  background: rgba(148, 163, 184, 0.24);
+}
+
+.heatmap-theme-dark .drawer-focus-hint {
+  color: #38bdf8;
+}
+
+.heatmap-theme-dark .heatmap-copy-btn,
+.custom-tactical-popup-dark .heatmap-copy-btn {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: rgba(148, 163, 184, 0.3);
+  color: #cbd5e1;
+}
+
+.custom-tactical-popup-dark .leaflet-popup-content-wrapper,
+.custom-tactical-popup-dark .leaflet-popup-tip {
+  background: rgba(15, 23, 42, 0.94) !important;
+  color: #f8fafc !important;
+  border-color: rgba(148, 163, 184, 0.28) !important;
+}
+
+.custom-tactical-popup-dark .popup-header,
+.custom-tactical-popup-dark .popup-footer {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+.custom-tactical-popup-dark .popup-stat-label,
+.custom-tactical-popup-dark .popup-coord-text {
+  color: #cbd5e1;
+}
+
+.custom-tactical-popup-dark .popup-stat-val {
+  color: #f8fafc;
+}
+
+.custom-tactical-popup-dark .popup-meter-track {
+  background: rgba(148, 163, 184, 0.24);
+}
+
+@media (max-width: 768px) {
+  .heatmap-float-filters {
+    max-width: calc(100% - 24px);
+    left: 12px;
+    top: 10px;
+  }
+  .heatmap-float-styles {
+    top: 56px;
+    right: 12px;
+    left: auto;
+  }
+  .hud-btn-hide-sm {
+    display: none;
+  }
+  .heatmap-hud-btn-pair {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
 
 
 
