@@ -1,5 +1,5 @@
 import React from 'react';
-import { MdTrendingUp, MdBarChart, MdPieChart } from 'react-icons/md';
+import { MdBarChart, MdPieChart } from 'react-icons/md';
 
 const AnalyticsDashboard = ({ reports = [], donations = [] }) => {
   // Severity Distribution Breakdown
@@ -15,97 +15,112 @@ const AnalyticsDashboard = ({ reports = [], donations = [] }) => {
   }).length;
   const lowCount = reports.filter(r => (Number(r.severityScore) || 0) < 3).length;
 
-  const criticalPct = Math.round((criticalCount / total) * 100);
-  const highPct = Math.round((highCount / total) * 100);
-  const moderatePct = Math.round((moderateCount / total) * 100);
-  const lowPct = Math.round((lowCount / total) * 100);
+  const criticalPct = reports.length ? Math.round((criticalCount / total) * 100) : 0;
+  const highPct = reports.length ? Math.round((highCount / total) * 100) : 0;
+  const moderatePct = reports.length ? Math.round((moderateCount / total) * 100) : 0;
+  const lowPct = reports.length ? Math.round((lowCount / total) * 100) : 0;
 
-  // Supply Fulfillment Status
+  // Full 4-stage Supply Fulfillment Status
   const pendingDonations = donations.filter(d => (d.status || '').toUpperCase() === 'PENDING').length;
   const acceptedDonations = donations.filter(d => (d.status || '').toUpperCase() === 'ACCEPTED').length;
+  const dispatchedDonations = donations.filter(d => (d.status || '').toUpperCase() === 'DISPATCHED').length;
+  const deliveredDonations = donations.filter(d => {
+    const s = (d.status || '').toUpperCase();
+    return s === 'DELIVERED' || s === 'COMPLETED';
+  }).length;
+
+  const maxDonationBucket = Math.max(1, pendingDonations, acceptedDonations, dispatchedDonations, deliveredDonations);
+
+  const severityRows = [
+    { label: 'Critical / Catastrophic', range: '8.0–10', count: criticalCount, pct: criticalPct, color: '#dc2626' },
+    { label: 'High Hazard', range: '6.0–7.9', count: highCount, pct: highPct, color: '#ea580c' },
+    { label: 'Moderate Waterlogging', range: '3.0–5.9', count: moderateCount, pct: moderatePct, color: '#d97706' },
+    { label: 'Minor / Safe', range: '< 3.0', count: lowCount, pct: lowPct, color: '#16a34a' },
+  ];
+
+  const logisticsStages = [
+    { label: 'Pending', count: pendingDonations, color: '#d97706' },
+    { label: 'Accepted', count: acceptedDonations, color: '#0284c7' },
+    { label: 'Dispatched', count: dispatchedDonations, color: '#7c3aed' },
+    { label: 'Delivered', count: deliveredDonations, color: '#16a34a' },
+  ];
 
   return (
     <div className="grid-2" style={{ marginBottom: '2rem' }}>
       {/* Chart 1: Disaster Severity Breakdown */}
       <div className="glass-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', gap: '0.5rem', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <MdPieChart style={{ fontSize: '1.4rem', color: 'var(--accent-ocean)' }} />
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Incident Severity Analytics</h3>
+            <MdPieChart style={{ fontSize: '1.4rem', color: 'var(--accent-blue)' }} />
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>Incident Severity Analytics</h3>
           </div>
-          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
             Total Incidents: {reports.length}
           </span>
         </div>
 
-        {/* Visual Bar Breakdown */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', fontWeight: 700, marginBottom: '0.35rem' }}>
-              <span style={{ color: '#e11d48' }}>🚨 Critical / Catastrophic (Score 8 - 10)</span>
-              <span>{criticalCount} ({criticalPct}%)</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          {severityRows.map((row) => (
+            <div key={row.label}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8125rem', fontWeight: 600, marginBottom: '0.35rem', gap: '0.5rem' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--text-primary)' }}>
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: row.color, flexShrink: 0 }} />
+                  <span>{row.label}</span>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontFamily: "'JetBrains Mono', monospace" }}>({row.range})</span>
+                </span>
+                <span style={{ fontVariantNumeric: 'tabular-nums', color: row.color, fontWeight: 700 }}>
+                  {row.count} ({row.pct}%)
+                </span>
+              </div>
+              <div className="progress-bar-container">
+                <div className="progress-bar-fill" style={{ width: `${row.pct}%`, background: row.color }} />
+              </div>
             </div>
-            <div className="progress-bar-container">
-              <div className="progress-bar-fill" style={{ width: `${criticalPct}%`, background: '#e11d48' }} />
-            </div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', fontWeight: 700, marginBottom: '0.35rem' }}>
-              <span style={{ color: '#ea580c' }}>🔥 High Hazard (Score 6 - 7.9)</span>
-              <span>{highCount} ({highPct}%)</span>
-            </div>
-            <div className="progress-bar-container">
-              <div className="progress-bar-fill" style={{ width: `${highPct}%`, background: '#ea580c' }} />
-            </div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', fontWeight: 700, marginBottom: '0.35rem' }}>
-              <span style={{ color: '#d97706' }}>⚠️ Moderate Waterlogging (Score 3 - 5.9)</span>
-              <span>{moderateCount} ({moderatePct}%)</span>
-            </div>
-            <div className="progress-bar-container">
-              <div className="progress-bar-fill" style={{ width: `${moderatePct}%`, background: '#d97706' }} />
-            </div>
-          </div>
-
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', fontWeight: 700, marginBottom: '0.35rem' }}>
-              <span style={{ color: '#059669' }}>🟢 Minor Inundation (&lt; Score 3)</span>
-              <span>{lowCount} ({lowPct}%)</span>
-            </div>
-            <div className="progress-bar-container">
-              <div className="progress-bar-fill" style={{ width: `${lowPct}%`, background: '#059669' }} />
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
       {/* Chart 2: Relief Logistics Pipeline */}
-      <div className="glass-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+      <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', gap: '0.5rem', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <MdBarChart style={{ fontSize: '1.4rem', color: '#0d9488' }} />
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 800, margin: 0 }}>Relief Logistics Fulfillment</h3>
+            <h3 style={{ fontSize: '1.05rem', fontWeight: 800, margin: 0 }}>Relief Logistics Fulfillment</h3>
           </div>
-          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
-            Total Relief Lots: {donations.length}
+          <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+            Total Lots: {donations.length}
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-around', height: '160px', paddingTop: '1rem', borderBottom: '1px solid var(--border-subtle)' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', width: '40%' }}>
-            <span style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#d97706' }}>{pendingDonations}</span>
-            <div style={{ width: '100%', height: `${Math.max(12, (pendingDonations / (donations.length || 1)) * 120)}px`, backgroundColor: '#d97706', borderRadius: '8px 8px 0 0', transition: 'height 0.5s ease' }} />
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Pending</span>
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', width: '40%' }}>
-            <span style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#0284c7' }}>{acceptedDonations}</span>
-            <div style={{ width: '100%', height: `${Math.max(12, (acceptedDonations / (donations.length || 1)) * 120)}px`, backgroundColor: '#0284c7', borderRadius: '8px 8px 0 0', transition: 'height 0.5s ease' }} />
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Accepted</span>
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', alignItems: 'flex-end', gap: '0.75rem', height: '168px', paddingTop: '1rem', borderBottom: '1px solid var(--border-subtle)' }}>
+          {logisticsStages.map((stage) => {
+            const barHeight = donations.length === 0
+              ? 8
+              : stage.count === 0
+                ? 8
+                : Math.max(18, Math.round((stage.count / maxDonationBucket) * 118));
+            return (
+              <div key={stage.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.45rem' }}>
+                <span style={{ fontSize: '0.875rem', fontWeight: 800, color: stage.color, fontVariantNumeric: 'tabular-nums' }}>
+                  {stage.count}
+                </span>
+                <div
+                  style={{
+                    width: '100%',
+                    maxWidth: '58px',
+                    height: `${barHeight}px`,
+                    backgroundColor: stage.color,
+                    opacity: stage.count === 0 ? 0.2 : 1,
+                    borderRadius: '7px 7px 0 0',
+                    transition: 'height 0.45s cubic-bezier(0.16, 1, 0.3, 1)'
+                  }}
+                />
+                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', paddingBottom: '0.45rem', textAlign: 'center' }}>
+                  {stage.label}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

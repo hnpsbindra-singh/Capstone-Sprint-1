@@ -22,23 +22,40 @@ const LABEL_MAP = {
 };
 
 const ROLE_LABEL = {
-  victim: '👤 Victim',
-  donor:  '🤝 Donor',
-  ngo:    '🏥 NGO',
-  admin:  '🛡 Admin',
+  victim: 'Victim Portal',
+  donor:  'Donor Portal',
+  ngo:    'NGO Portal',
+  admin:  'Admin Portal',
 };
+
+const VALID_SUBROUTES = new Set([
+  'create-report',
+  'my-reports',
+  'report-analysis',
+  'browse-requests',
+  'my-donations',
+  'create-request',
+  'my-requests',
+  'manage-donations',
+  'flood-reports',
+  'manage-victims',
+  'ngo-requests',
+  'donations',
+  'heatmap',
+]);
 
 const Breadcrumb = () => {
   const location = useLocation();
   const segments = location.pathname.split('/').filter(Boolean);
 
-  // Only show on pages deeper than the root dashboard
-  if (segments.length <= 1) return null;
+  // Only show on known valid pages deeper than the root dashboard
+  if (segments.length <= 1 || !ROLE_LABEL[segments[0]] || !VALID_SUBROUTES.has(segments[1])) {
+    return null;
+  }
 
   const crumbs = segments.map((seg, idx) => {
     const path  = '/' + segments.slice(0, idx + 1).join('/');
     const isLast = idx === segments.length - 1;
-    // First segment is the role — use role label, others use LABEL_MAP
     const label = idx === 0
       ? (ROLE_LABEL[seg] || LABEL_MAP[seg] || seg)
       : (LABEL_MAP[seg] || seg.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()));
@@ -46,23 +63,25 @@ const Breadcrumb = () => {
   });
 
   return (
-    <nav className="breadcrumb-nav" aria-label="Breadcrumb">
-      {/* Home icon always links to role root */}
-      <Link to={`/${segments[0]}`} className="breadcrumb-item breadcrumb-home" title="Home">
-        <MdHome size={14} />
-      </Link>
+    <div className="breadcrumb-bar-wrap">
+      <nav className="breadcrumb-nav" aria-label="Breadcrumb">
+        {/* Home icon always links to role root */}
+        <Link to={`/${segments[0]}`} className="breadcrumb-item breadcrumb-home" title="Dashboard Home" aria-label="Dashboard Home">
+          <MdHome size={14} />
+        </Link>
 
-      {crumbs.map((crumb) => (
-        <span key={crumb.path} className="breadcrumb-entry">
-          <MdChevronRight className="breadcrumb-sep" />
-          {crumb.isLast ? (
-            <span className="breadcrumb-item breadcrumb-current">{crumb.label}</span>
-          ) : (
-            <Link to={crumb.path} className="breadcrumb-item breadcrumb-link">{crumb.label}</Link>
-          )}
-        </span>
-      ))}
-    </nav>
+        {crumbs.map((crumb) => (
+          <span key={crumb.path} className="breadcrumb-entry">
+            <MdChevronRight className="breadcrumb-sep" aria-hidden="true" />
+            {crumb.isLast ? (
+              <span className="breadcrumb-item breadcrumb-current" aria-current="page">{crumb.label}</span>
+            ) : (
+              <Link to={crumb.path} className="breadcrumb-item breadcrumb-link">{crumb.label}</Link>
+            )}
+          </span>
+        ))}
+      </nav>
+    </div>
   );
 };
 

@@ -140,6 +140,7 @@ const RegisterPage = () => {
                   id={`role-${r.value.toLowerCase()}`}
                   className={`role-card ${role === r.value ? 'role-card-active' : ''}`}
                   onClick={() => setRole(r.value)}
+                  aria-pressed={role === r.value}
                 >
                   <span className="role-card-icon">{r.icon}</span>
                   <span className="role-card-label">{r.label}</span>
@@ -182,7 +183,10 @@ const RegisterPage = () => {
               className="form-input"
               placeholder="e.g. John Doe or Relief Foundation"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (error) setError('');
+              }}
               autoComplete="name"
               required
             />
@@ -200,7 +204,10 @@ const RegisterPage = () => {
               className="form-input"
               placeholder="name@example.com"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                if (error) setError('');
+              }}
               autoComplete="email"
               required
             />
@@ -217,7 +224,10 @@ const RegisterPage = () => {
                   className="form-input"
                   placeholder="8 to 15 characters"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError('');
+                  }}
                   autoComplete="new-password"
                   required
                   minLength={8}
@@ -254,7 +264,10 @@ const RegisterPage = () => {
                   className="form-input"
                   placeholder="Re-enter password"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (error) setError('');
+                  }}
                   autoComplete="new-password"
                   required
                 />
@@ -280,6 +293,22 @@ const RegisterPage = () => {
               </div>
             </div>
           </div>
+
+          {password && (password.length < 8 || password.length > 15) && (
+            <p className="form-validation-msg validation-err" style={{ marginTop: '0.5rem', marginBottom: 0 }}>
+              Password must be between 8 and 15 characters ({password.length}/15).
+            </p>
+          )}
+          {password && confirmPassword && password !== confirmPassword && (
+            <p className="form-validation-msg validation-err" style={{ marginTop: '0.35rem', marginBottom: 0 }}>
+              Passwords do not match.
+            </p>
+          )}
+          {password && confirmPassword && password === confirmPassword && password.length >= 8 && password.length <= 15 && (
+            <p className="form-validation-msg validation-ok" style={{ marginTop: '0.35rem', marginBottom: 0 }}>
+              Passwords match.
+            </p>
+          )}
 
           <div style={{ marginBottom: '1.5rem' }} />
 

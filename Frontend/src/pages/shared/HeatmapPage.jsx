@@ -46,10 +46,11 @@ export default function HeatmapPage({ role }) {
   if (loading) {
     return (
       <div className="page-container">
-        <div className="loading-container">
-          <div className="spinner"></div>
-          <p>Loading heatmap data...</p>
+        <div className="page-header">
+          <div className="skeleton skeleton-title" style={{ width: '260px', height: '2rem' }} />
+          <div className="skeleton skeleton-text" style={{ width: '420px', maxWidth: '100%' }} />
         </div>
+        <div className="glass-card skeleton" style={{ height: '560px', borderRadius: '14px' }} />
       </div>
     );
   }

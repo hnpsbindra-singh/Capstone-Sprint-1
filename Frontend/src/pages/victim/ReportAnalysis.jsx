@@ -230,14 +230,19 @@ const ReportAnalysis = () => {
   const [imageFit, setImageFit] = useState('contain'); // default is 'contain': 100% of image visible with zero cropping
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
-  // Close lightbox on Escape key
+  // Close lightbox on Escape key and lock background scroll
   useEffect(() => {
     if (!isLightboxOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') setIsLightboxOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [isLightboxOpen]);
 
   useEffect(() => {
@@ -473,8 +478,9 @@ const ReportAnalysis = () => {
             </div>
 
             {/* Circular / Large Score Display */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', marginBottom: '1.5rem' }}>
+            <div className="score-display-row" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', marginBottom: '1.5rem' }}>
               <div 
+                className="score-circle"
                 style={{ 
                   width: '100px', 
                   height: '100px', 
@@ -489,7 +495,7 @@ const ReportAnalysis = () => {
                   flexShrink: 0
                 }}
               >
-                <span style={{ fontSize: '2.4rem', fontWeight: 900, color: fallback.color, lineHeight: 1 }}>
+                <span className="score-circle-value" style={{ fontSize: '2.4rem', fontWeight: 900, color: fallback.color, lineHeight: 1 }}>
                   {score}
                 </span>
                 <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}>
@@ -510,7 +516,7 @@ const ReportAnalysis = () => {
 
             {/* Multi-step Severity Bar */}
             <div style={{ marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
+              <div className="severity-bar-labels severity-bar-label-row" style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '0.4rem' }}>
                 <span>Safe (1-2)</span>
                 <span>Minor (3-4)</span>
                 <span>Moderate (5-6)</span>
@@ -532,7 +538,7 @@ const ReportAnalysis = () => {
             </div>
 
             {/* Submergence & Depth Matrix */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', background: '#f8fafc', padding: '0.875rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
+            <div className="depth-road-matrix" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', background: '#f8fafc', padding: '0.875rem', borderRadius: '10px', border: '1px solid var(--border-subtle)' }}>
               <div>
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <MdWaterDrop style={{ color: 'var(--accent-ocean)' }} /> Est. Water Depth
@@ -694,7 +700,7 @@ const ReportAnalysis = () => {
             )}
 
             {/* AI Vision Overlay Badge */}
-            <div style={{ 
+            <div className="ai-vision-overlay-badge" style={{ 
               position: 'absolute', 
               bottom: '0.75rem', 
               left: '0.75rem', 
@@ -721,7 +727,7 @@ const ReportAnalysis = () => {
           </div>
 
           {/* AI Inspection Features */}
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem' }}>
+          <div className="ai-feature-tags" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem' }}>
             <span style={{ fontSize: '0.75rem', background: '#f1f5f9', color: 'var(--text-secondary)', padding: '3px 8px', borderRadius: '6px', fontWeight: 600 }}>
               ✓ Semantic Scene Verification
             </span>
@@ -864,6 +870,9 @@ const ReportAnalysis = () => {
       {/* Fullscreen Lightbox Modal */}
       {isLightboxOpen && imageSrc && (
         <div 
+          role="dialog"
+          aria-modal="true"
+          aria-label="High-resolution flood evidence"
           onClick={() => setIsLightboxOpen(false)}
           style={{
             position: 'fixed',
@@ -900,6 +909,7 @@ const ReportAnalysis = () => {
             <button
               type="button"
               onClick={() => setIsLightboxOpen(false)}
+              aria-label="Close fullscreen view"
               style={{
                 background: 'rgba(255, 255, 255, 0.2)',
                 border: 'none',

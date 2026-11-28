@@ -15,6 +15,7 @@ import { getReports, getHeatmap, getNgoRequests, getDonations } from '../../api/
 import HeatmapView from '../../components/HeatmapView';
 import StatsCard from '../../components/StatsCard';
 import AnalyticsDashboard from '../../components/AnalyticsDashboard';
+import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 
 const AdminDashboard = () => {
   const [reports, setReports] = useState([]);
@@ -51,16 +52,27 @@ const AdminDashboard = () => {
   if (loading) {
     return (
       <div className="page-container">
-        <div className="loading-container">
-          <div className="spinner"></div>
-          <p>Loading dashboard data...</p>
+        <div className="page-header">
+          <div className="skeleton skeleton-title" style={{ width: '240px', height: '2rem' }} />
+          <div className="skeleton skeleton-text" style={{ width: '360px', maxWidth: '100%' }} />
         </div>
+        <div className="grid-4" style={{ marginBottom: '2rem' }}>
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="glass-card skeleton-card skeleton" style={{ height: '122px' }} />
+          ))}
+        </div>
+        <div className="grid-2" style={{ marginBottom: '2rem' }}>
+          {[1, 2].map((n) => (
+            <div key={n} className="glass-card skeleton-card skeleton" style={{ height: '220px' }} />
+          ))}
+        </div>
+        <div className="glass-card skeleton" style={{ height: '380px', borderRadius: '14px' }} />
       </div>
     );
   }
 
-  // Get last 5 reports for recent activity
-  const recentReports = reports.slice(0, 5);
+  // Get last 5 reports sorted newest-first for recent activity
+  const recentReports = sortByNewest(reports, ['createdAt', 'timestamp', 'date']).slice(0, 5);
 
   return (
     <div className="page-container animate-fade-in-up">
@@ -87,24 +99,28 @@ const AdminDashboard = () => {
           label="Total Flood Reports"
           value={reports.length}
           color="#dc2626"
+          to="/admin/flood-reports"
         />
         <StatsCard
           icon={<MdBusinessCenter />}
           label="Total NGO Requests"
           value={ngoRequests.length}
           color="#0284c7"
+          to="/admin/ngo-requests"
         />
         <StatsCard
           icon={<MdVolunteerActivism />}
           label="Total Donations"
           value={donations.length}
           color="#16a34a"
+          to="/admin/donations"
         />
         <StatsCard
           icon={<MdMap />}
           label="Active Zones"
           value={heatmap.length}
           color="#d97706"
+          to="/admin/heatmap"
         />
       </div>
 
@@ -113,7 +129,7 @@ const AdminDashboard = () => {
 
       {/* Heatmap Section */}
       <div className="glass-card" style={{ marginBottom: '2rem' }}>
-        <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+        <div className="section-header-row admin-heatmap-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <h2 style={{ fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
             <MdMap style={{ color: 'var(--accent-blue)' }} /> Real-Time Hazard & Risk Heatmap
           </h2>
@@ -199,8 +215,11 @@ const AdminDashboard = () => {
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>
+                      {formatRecordDateTime(report, ['createdAt', 'timestamp', 'date'])}
+                    </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.8125rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                      <MdLocationOn style={{ color: 'var(--accent-ocean)', flexShrink: 0 }} />
+                      <MdLocationOn style={{ color: '#0284c7', flexShrink: 0 }} />
                       <span style={{ wordBreak: 'break-word' }}>{locationStr}</span>
                     </div>
                     <span
@@ -213,10 +232,11 @@ const AdminDashboard = () => {
                         backgroundColor: severityBg,
                         color: severityColor,
                         border: `1px solid ${severityColor}40`,
-                        whiteSpace: 'nowrap'
+                        whiteSpace: 'nowrap',
+                        fontVariantNumeric: 'tabular-nums'
                       }}
                     >
-                      Severity: {severity}
+                      Severity: {Number(severity).toFixed(1)}
                     </span>
                   </div>
                 </div>

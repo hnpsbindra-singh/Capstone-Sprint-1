@@ -77,6 +77,21 @@ const ManageVictims = () => {
     fetchUsers();
   }, []);
 
+  // Escape key & scroll lock for Add Admin modal
+  useEffect(() => {
+    if (!addAdminModalOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !creatingAdmin) setAddAdminModalOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [addAdminModalOpen, creatingAdmin]);
+
   const isUserBlocked = (u) => Boolean(u && (u.isBlocked || u.isBlockedFromReporting));
 
   const isSelf = (targetUser) => {
@@ -416,9 +431,20 @@ const ManageVictims = () => {
               type="text"
               className="search-box-input"
               placeholder={`Search ${roleFilter === 'ALL' ? 'users' : roleFilter.toLowerCase() + 's'} by name or email...`}
+              aria-label="Search accounts"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
+            {searchTerm && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+              >
+                <MdClose size={14} />
+              </button>
+            )}
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
@@ -443,9 +469,10 @@ const ManageVictims = () => {
       )}
 
       {loading ? (
-        <div className="glass-card" style={{ padding: '3rem', textAlign: 'center' }}>
-          <div className="spinner" style={{ margin: '0 auto 1rem' }}></div>
-          <p style={{ color: 'var(--text-secondary)' }}>Loading user accounts...</p>
+        <div className="grid-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="glass-card skeleton-card skeleton" />
+          ))}
         </div>
       ) : (
         <DataTable
@@ -881,7 +908,11 @@ const ManageVictims = () => {
       {/* Add New Administrator Modal */}
       {addAdminModalOpen && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-admin-title"
           className="modal-backdrop animate-fade-in"
+          onClick={() => !creatingAdmin && setAddAdminModalOpen(false)}
           style={{
             position: 'fixed',
             top: 0,
@@ -899,6 +930,7 @@ const ManageVictims = () => {
         >
           <div
             className="modal-content animate-scale-up"
+            onClick={(e) => e.stopPropagation()}
             style={{
               backgroundColor: '#ffffff',
               borderRadius: '16px',
@@ -908,7 +940,8 @@ const ManageVictims = () => {
               maxHeight: '90vh',
               overflowY: 'auto',
               boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-              border: '1px solid #e2e8f0'
+              border: '1px solid #e2e8f0',
+              position: 'relative'
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.25rem' }}>
@@ -924,43 +957,45 @@ const ManageVictims = () => {
                   <MdShield size={24} />
                 </div>
                 <div>
-                  <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>Add New Administrator</h2>
+                  <h2 id="add-admin-title" style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>Add New Administrator</h2>
                   <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '3px 0 0 0' }}>Provision a verified system administrator</p>
                 </div>
               </div>
               <button
                 type="button"
+                aria-label="Close modal"
                 onClick={() => !creatingAdmin && setAddAdminModalOpen(false)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', padding: '4px' }}
+                className="modal-close-btn"
               >
-                <MdClose size={22} />
+                <MdClose />
               </button>
             </div>
 
             <form onSubmit={handleCreateAdminSubmit}>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
+              <div className="form-group" style={{ marginBottom: '1rem' }}>
+                <label className="form-label" htmlFor="new-admin-name">
                   Full Name
                 </label>
                 <input
+                  id="new-admin-name"
                   type="text"
                   className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                   placeholder="e.g. Commander Sarah Connor"
                   value={newAdminName}
                   onChange={(e) => setNewAdminName(e.target.value)}
+                  autoFocus
                   required
                 />
               </div>
 
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
+              <div className="form-group" style={{ marginBottom: '1rem' }}>
+                <label className="form-label" htmlFor="new-admin-email">
                   Email Address (Username)
                 </label>
                 <input
+                  id="new-admin-email"
                   type="email"
                   className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                   placeholder="admin@resqflow.org"
                   value={newAdminEmail}
                   onChange={(e) => setNewAdminEmail(e.target.value)}
@@ -968,15 +1003,15 @@ const ManageVictims = () => {
                 />
               </div>
 
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
+              <div className="form-group" style={{ marginBottom: '1rem' }}>
+                <label className="form-label" htmlFor="new-admin-password">
                   Password
                 </label>
-                <div style={{ position: 'relative' }}>
+                <div className="auth-input-wrapper">
                   <input
+                    id="new-admin-password"
                     type={showAdminPassword ? 'text' : 'password'}
                     className="form-input"
-                    style={{ width: '100%', padding: '10px 40px 10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                     placeholder="Min. 8 characters"
                     value={newAdminPassword}
                     onChange={(e) => setNewAdminPassword(e.target.value)}
@@ -984,38 +1019,33 @@ const ManageVictims = () => {
                   />
                   <button
                     type="button"
+                    className="auth-eye-btn"
+                    aria-label={showAdminPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowAdminPassword(!showAdminPassword)}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      cursor: 'pointer',
-                      color: '#64748b',
-                      display: 'flex',
-                      alignItems: 'center'
-                    }}
                   >
                     {showAdminPassword ? <MdVisibilityOff size={18} /> : <MdVisibility size={18} />}
                   </button>
                 </div>
               </div>
 
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: '#334155', marginBottom: '5px' }}>
+              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+                <label className="form-label" htmlFor="new-admin-confirm">
                   Confirm Password
                 </label>
                 <input
+                  id="new-admin-confirm"
                   type={showAdminPassword ? 'text' : 'password'}
                   className="form-input"
-                  style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1' }}
                   placeholder="Re-enter password"
                   value={newAdminConfirmPassword}
                   onChange={(e) => setNewAdminConfirmPassword(e.target.value)}
                   required
                 />
+                {newAdminPassword && newAdminConfirmPassword && newAdminPassword !== newAdminConfirmPassword && (
+                  <p className="form-validation-msg validation-err" style={{ marginTop: '0.35rem', marginBottom: 0 }}>
+                    Passwords do not match.
+                  </p>
+                )}
               </div>
 
               <div

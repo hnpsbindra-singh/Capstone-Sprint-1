@@ -47,7 +47,7 @@ const AuthLayout = ({ children, wide = false }) => {
             <span>ResQFlow Disaster Response Network • 24/7 Citizen & NGO Support</span>
           </div>
           <div className="footer-help-tag">
-            <span>In immediate danger? Call <strong>112</strong> immediately</span>
+            <span>In immediate danger? Call <a href="tel:112" style={{ color: '#dc2626', fontWeight: 700, textDecoration: 'underline' }}>112</a> immediately</span>
           </div>
         </div>
       </footer>

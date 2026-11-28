@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   MdArrowDownward,
@@ -31,10 +31,17 @@ export const CopyableId = ({ value, prefix = '', sliceLen = 8, fallback = '—' 
 
   const handleCopy = (e) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(str);
-    setCopied(true);
-    toast.success('Copied ID to clipboard');
-    setTimeout(() => setCopied(false), 1800);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(str)
+        .then(() => {
+          setCopied(true);
+          toast.success('Copied ID to clipboard');
+          setTimeout(() => setCopied(false), 1800);
+        })
+        .catch(() => {
+          toast.error('Unable to copy automatically');
+        });
+    }
   };
 
   return (
@@ -103,6 +110,7 @@ const DataTable = ({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [density, setDensity] = useState('comfortable');
+  const shellRef = useRef(null);
 
   const handleSort = (col) => {
     if (!col.sortable) return;
@@ -137,6 +145,25 @@ const DataTable = ({
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const safePage = Math.min(page, totalPages);
 
+  useEffect(() => {
+    if (page > totalPages) {
+      setPage(totalPages);
+    }
+  }, [page, totalPages]);
+
+  const goToPage = (nextPage) => {
+    setPage(nextPage);
+    if (shellRef.current) {
+      const rect = shellRef.current.getBoundingClientRect();
+      if (rect.top < 72) {
+        window.scrollTo({
+          top: Math.max(0, window.scrollY + rect.top - 80),
+          behavior: 'smooth',
+        });
+      }
+    }
+  };
+
   const pagedData = useMemo(() => {
     const start = (safePage - 1) * pageSize;
     return sortedData.slice(start, start + pageSize);
@@ -151,7 +178,7 @@ const DataTable = ({
   const pageNumbers = getPageRange(safePage, totalPages);
 
   return (
-    <div className={`dt-shell ${density === 'compact' ? 'dt-density-compact' : 'dt-density-comfortable'}`}>
+    <div ref={shellRef} className={`dt-shell ${density === 'compact' ? 'dt-density-compact' : 'dt-density-comfortable'}`}>
       {/* Top metadata & density strip */}
       <div className="dt-header-bar">
         <div className="dt-header-left">
@@ -187,7 +214,7 @@ const DataTable = ({
       </div>
 
       {/* Desktop table */}
-      <div className="desktop-only-table">
+      <div className={renderMobileCard ? 'desktop-only-table' : ''}>
         <div className="dt-scroll">
           <table className="dt-table">
             <thead>
@@ -211,6 +238,7 @@ const DataTable = ({
                         width: col.width,
                         minWidth: col.minWidth,
                       }}
+                      tabIndex={col.sortable ? 0 : undefined}
                       aria-sort={
                         col.sortable
                           ? isSorted
@@ -221,6 +249,16 @@ const DataTable = ({
                           : undefined
                       }
                       onClick={col.sortable ? () => handleSort(col) : undefined}
+                      onKeyDown={
+                        col.sortable
+                          ? (e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleSort(col);
+                              }
+                            }
+                          : undefined
+                      }
                     >
                       <span className="dt-th-inner">
                         <span>{col.label}</span>
@@ -309,7 +347,7 @@ const DataTable = ({
               type="button"
               className="dt-page-btn"
               disabled={safePage <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() => goToPage(Math.max(1, safePage - 1))}
               aria-label="Previous page"
             >
               <MdChevronLeft size={16} />
@@ -324,7 +362,7 @@ const DataTable = ({
                   key={item}
                   type="button"
                   className={`dt-page-btn ${item === safePage ? 'active' : ''}`}
-                  onClick={() => setPage(item)}
+                  onClick={() => goToPage(item)}
                   aria-current={item === safePage ? 'page' : undefined}
                 >
                   {item}
@@ -335,7 +373,7 @@ const DataTable = ({
               type="button"
               className="dt-page-btn"
               disabled={safePage >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              onClick={() => goToPage(Math.min(totalPages, safePage + 1))}
               aria-label="Next page"
             >
               <MdChevronRight size={16} />

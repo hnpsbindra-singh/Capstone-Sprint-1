@@ -7,7 +7,7 @@ import StatsCard from '../../components/StatsCard';
 import StatusBadge from '../../components/StatusBadge';
 import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
-import { MdVolunteerActivism, MdInventory, MdLocalShipping, MdMap } from 'react-icons/md';
+import { MdVolunteerActivism, MdInventory, MdLocalShipping, MdMap, MdArrowForward } from 'react-icons/md';
 
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -72,18 +72,33 @@ const DonorDashboard = () => {
 
   return (
     <div className="page-container animate-fade-in-up">
-      <div className="page-header">
-        <h1 className="page-title">{t('donorTitle')}</h1>
-        <p className="page-subtitle">
-          {t('donorSubtitle')}
-        </p>
+      <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <h1 className="page-title">{t('donorTitle')}</h1>
+          <p className="page-subtitle">
+            {t('donorSubtitle')}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => navigate('/donor/browse-requests')}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+        >
+          <MdVolunteerActivism style={{ fontSize: '1.15rem' }} />
+          Browse Requests
+        </button>
       </div>
 
       {loading ? (
-        <div className="loading-container">
-          <div className="spinner"></div>
-          <p>Loading dashboard data...</p>
-        </div>
+        <>
+          <div className="grid-4" style={{ marginBottom: '2rem' }}>
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="glass-card skeleton-card skeleton" style={{ height: '122px' }} />
+            ))}
+          </div>
+          <div className="glass-card skeleton" style={{ height: '380px', borderRadius: '14px' }} />
+        </>
       ) : (
         <>
           {/* Stats Cards Section */}
@@ -93,24 +108,28 @@ const DonorDashboard = () => {
               label="Total Donations"
               value={totalDonations}
               color="#09090b"
+              to="/donor/my-donations"
             />
             <StatsCard
               icon={MdInventory}
               label="Pending Pledges"
               value={pendingCount}
               color="#d97706"
+              to="/donor/my-donations"
             />
             <StatsCard
               icon={MdLocalShipping}
               label="In Transit"
               value={acceptedCount}
               color="#0284c7"
+              to="/donor/my-donations"
             />
             <StatsCard
               icon={MdVolunteerActivism}
               label="Verified Delivered"
               value={deliveredCount}
               color="#16a34a"
+              to="/donor/my-donations"
             />
           </div>
 
@@ -169,12 +188,14 @@ const DonorDashboard = () => {
               }}
             >
               <h2 style={{ fontSize: '1.125rem', fontWeight: 700 }}>Recent Donations</h2>
-              {myDonations.length > 5 && (
+              {myDonations.length > 0 && (
                 <button
+                  type="button"
                   className="btn btn-secondary btn-sm"
                   onClick={() => navigate('/donor/my-donations')}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                 >
-                  View All
+                  View All ({myDonations.length}) <MdArrowForward size={14} />
                 </button>
               )}
             </div>

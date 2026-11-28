@@ -17,6 +17,10 @@ const VerifyOtpPage = () => {
   const inputRefs = useRef([]);
   const navigate = useNavigate();
 
+  useEffect(() => {
+    inputRefs.current[0]?.focus();
+  }, []);
+
   // Countdown timer
   useEffect(() => {
     if (countdown <= 0) return;
@@ -33,6 +37,7 @@ const VerifyOtpPage = () => {
   // Handle single OTP digit input
   const handleDigitChange = (index, value) => {
     if (!/^\d*$/.test(value)) return; // numbers only
+    if (error) setError('');
     const digits = [...otpDigits];
     digits[index] = value.slice(-1); // only last char
     setOtpDigits(digits);
@@ -45,6 +50,12 @@ const VerifyOtpPage = () => {
   const handleKeyDown = (index, e) => {
     if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
+      inputRefs.current[index + 1]?.focus();
     }
   };
 

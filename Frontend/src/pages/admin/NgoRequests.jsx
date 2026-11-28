@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { MdBusinessCenter, MdRefresh, MdLocationOn, MdSearch, MdAccessTime } from 'react-icons/md';
+import { MdBusinessCenter, MdRefresh, MdLocationOn, MdSearch, MdAccessTime, MdClose } from 'react-icons/md';
 import { getNgoRequests } from '../../api/adminApi';
 import StatusBadge from '../../components/StatusBadge';
 import DataTable, { CopyableId, DateTimeCell } from '../../components/DataTable';
@@ -186,9 +186,20 @@ const NgoRequests = () => {
               type="text"
               className="search-box-input"
               placeholder="Search requests by title, resource, NGO, or ID..."
+              aria-label="Search NGO requests"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
+            {searchTerm && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+              >
+                <MdClose size={14} />
+              </button>
+            )}
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>

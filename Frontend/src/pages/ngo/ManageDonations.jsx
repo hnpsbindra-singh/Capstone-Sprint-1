@@ -25,6 +25,7 @@ const ManageDonations = () => {
   const [actionLoading, setActionLoading] = useState({});
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [lastFetched, setLastFetched] = useState(null);
 
   // Delivery Verification Modal State
   const [verifyModalDonation, setVerifyModalDonation] = useState(null);
@@ -36,6 +37,7 @@ const ManageDonations = () => {
     try {
       const data = await getAvailableDonations();
       setDonations(sortByNewest(Array.isArray(data) ? data : [], ['donatedAt', 'createdAt', 'date']));
+      setLastFetched(new Date());
     } catch (error) {
       console.error('Error fetching available donations:', error);
       toast.error('Failed to load donations');
@@ -47,6 +49,31 @@ const ManageDonations = () => {
   useEffect(() => {
     fetchDonations();
   }, []);
+
+  // Escape key & scroll lock for verify modal
+  useEffect(() => {
+    if (!verifyModalDonation) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isVerifying) setVerifyModalDonation(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [verifyModalDonation, isVerifying]);
+
+  const formatRelative = (date) => {
+    if (!date) return '';
+    const diffMs = Date.now() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffH = Math.floor(diffMin / 60);
+    return diffH < 24 ? `${diffH}h ago` : `${Math.floor(diffH / 24)}d ago`;
+  };
 
   const handleAccept = async (donationId) => {
     setActionLoading((prev) => ({ ...prev, [donationId]: 'accept' }));
@@ -145,6 +172,11 @@ const ManageDonations = () => {
         <div>
           <h1 className="page-title">Manage Donations</h1>
           <p className="page-subtitle">Review, accept, track shipments, and verify incoming relief supplies for your NGO</p>
+          {lastFetched && (
+            <div className="last-updated-badge" style={{ marginTop: '0.375rem' }}>
+              <MdAccessTime size={12} /> Updated {formatRelative(lastFetched)}
+            </div>
+          )}
         </div>
         <div className="ngo-manage-header-actions" style={{ display: 'flex', gap: '0.75rem' }}>
           <button className="btn-export-csv" onClick={exportToCSV} disabled={donations.length === 0}>
@@ -172,9 +204,20 @@ const ManageDonations = () => {
               type="text"
               className="search-box-input"
               placeholder="Search donations by item name, donor ID, or tracking number..."
+              aria-label="Search incoming donations"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
+            {searchTerm && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+              >
+                <MdClose size={14} />
+              </button>
+            )}
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
@@ -412,9 +455,10 @@ const ManageDonations = () => {
             style={{ background: '#ffffff', borderRadius: 'var(--radius-xl)', padding: '2rem', width: '100%', maxWidth: '460px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(15,23,42,0.25)', position: 'relative', animation: 'fadeInScale 0.2s ease' }}
           >
             <button
+              type="button"
               onClick={() => !isVerifying && setVerifyModalDonation(null)}
-              aria-label="Close"
-              style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '1.1rem' }}
+              aria-label="Close delivery verification modal"
+              className="modal-close-btn"
             >
               <MdClose />
             </button>
@@ -472,9 +516,11 @@ const ManageDonations = () => {
                   <MdVpnKey style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontSize: '1.2rem' }} />
                   <input
                     type="text"
+                    inputMode="numeric"
                     maxLength={6}
                     autoFocus
                     placeholder="e.g. 549201"
+                    aria-label="6-digit delivery handoff PIN"
                     value={verificationCode}
                     onChange={e => setVerificationCode(e.target.value.replace(/\D/g, ''))}
                     style={{

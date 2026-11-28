@@ -180,6 +180,7 @@ const CreateReport = () => {
 
     canvas.toBlob((blob) => {
       if (blob) {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
         const file = new File([blob], `live_flood_capture_${Date.now()}.jpg`, { type: 'image/jpeg' });
         setImageFile(file);
         setPreviewUrl(URL.createObjectURL(blob));
@@ -191,6 +192,7 @@ const CreateReport = () => {
 
   // Retake photo
   const retakePhoto = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setImageFile(null);
     setPreviewUrl(null);
     startCamera(facingMode);
@@ -254,6 +256,7 @@ const CreateReport = () => {
       }
       toast.loading('Processing and optimizing image...', { id: 'image-opt' });
       try {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
         const { file: optimizedFile, previewUrl: newPreview } = await optimizeImageFile(file);
         setImageFile(optimizedFile);
         setPreviewUrl(newPreview);
@@ -414,7 +417,7 @@ const CreateReport = () => {
           </Link>
         )}
 
-        <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+        <span className="step-progress-text" style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)' }}>
           Step {step === 'process' ? '1 of 2: Overview' : '2 of 2: Photo Capture'}
         </span>
       </div>
@@ -426,7 +429,7 @@ const CreateReport = () => {
         <div className="glass-card animate-fade-in-up create-report-card">
           
           {/* Header */}
-          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+          <div className="create-report-header" style={{ textAlign: 'center', marginBottom: '2rem' }}>
             <h1 style={{ fontSize: '1.75rem', fontWeight: 900, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
               How Flood Incident Reporting Works
             </h1>
@@ -439,13 +442,13 @@ const CreateReport = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '2rem' }}>
             
             {/* Step 1 Item */}
-            <div style={{ display: 'flex', gap: '1rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.25rem' }}>
-              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(2, 132, 199, 0.12)', color: 'var(--accent-ocean)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', flexShrink: 0 }}>
+            <div className="process-step-card" style={{ display: 'flex', gap: '1rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.25rem' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(2, 132, 199, 0.12)', color: 'var(--accent-blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', flexShrink: 0 }}>
                 <MdLocationOn />
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.25rem' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--accent-ocean)', textTransform: 'uppercase' }}>Step 1</span>
+                  <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--accent-blue)', textTransform: 'uppercase' }}>Step 1</span>
                   <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
                     Automatic GPS Lock & Geocoding
                   </h3>
@@ -457,7 +460,7 @@ const CreateReport = () => {
             </div>
 
             {/* Step 2 Item */}
-            <div style={{ display: 'flex', gap: '1rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.25rem' }}>
+            <div className="process-step-card" style={{ display: 'flex', gap: '1rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.25rem' }}>
               <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(234, 88, 12, 0.12)', color: '#ea580c', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', flexShrink: 0 }}>
                 <MdCameraAlt />
               </div>
@@ -475,7 +478,7 @@ const CreateReport = () => {
             </div>
 
             {/* Step 3 Item */}
-            <div style={{ display: 'flex', gap: '1rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.25rem' }}>
+            <div className="process-step-card" style={{ display: 'flex', gap: '1rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.25rem' }}>
               <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.12)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', flexShrink: 0 }}>
                 <MdWaterDrop />
               </div>
@@ -493,7 +496,7 @@ const CreateReport = () => {
             </div>
 
             {/* Step 4 Item */}
-            <div style={{ display: 'flex', gap: '1rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.25rem' }}>
+            <div className="process-step-card" style={{ display: 'flex', gap: '1rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.25rem' }}>
               <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(99, 102, 241, 0.12)', color: '#6366f1', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', flexShrink: 0 }}>
                 <MdMap />
               </div>
@@ -552,16 +555,63 @@ const CreateReport = () => {
         <div className="glass-card animate-fade-in-up create-report-card">
           
           {/* Header */}
-          <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(2, 132, 199, 0.1)', color: 'var(--accent-ocean)', padding: '6px 16px', borderRadius: '99px', fontSize: '0.825rem', fontWeight: 800, marginBottom: '0.75rem' }}>
+          <div className="camera-step-header" style={{ textAlign: 'center', marginBottom: '1.25rem' }}>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(2, 132, 199, 0.1)', color: '#0284c7', padding: '6px 16px', borderRadius: '99px', fontSize: '0.825rem', fontWeight: 800, marginBottom: '0.75rem' }}>
               <MdAutoAwesome /> Live Camera Sensor Verification
             </div>
             <h1 style={{ fontSize: '1.6rem', fontWeight: 900, color: 'var(--text-primary)', marginBottom: '0.4rem' }}>
               Capture Live Flood Incident
             </h1>
             <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', maxWidth: '480px', margin: '0 auto' }}>
-              Aim your camera at the flood level. Your GPS location will be stamped on the bottom right of the photo.
+              Aim your camera at the flood level. Your GPS location will be stamped on the report automatically.
             </p>
+          </div>
+
+          {/* Live GPS Telemetry Bar */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+              padding: '0.75rem 1rem',
+              marginBottom: '1.25rem',
+              borderRadius: '10px',
+              background: locating ? '#f8fafc' : coords ? '#f0fdf4' : '#fef2f2',
+              border: `1px solid ${locating ? '#e2e8f0' : coords ? '#bbf7d0' : '#fecaca'}`,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0, flex: 1 }}>
+              <MdMyLocation
+                size={18}
+                className={!locating && coords ? 'gps-pin-captured' : ''}
+                style={{
+                  color: locating ? '#0284c7' : coords ? '#16a34a' : '#dc2626',
+                  animation: locating ? 'spin 1.2s linear infinite' : undefined,
+                  flexShrink: 0
+                }}
+              />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#09090b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {locating ? 'Locking GPS coordinates...' : addressLabel}
+                </div>
+                {coords && !locating && (
+                  <div style={{ fontSize: '0.7rem', fontFamily: "'JetBrains Mono', monospace", color: '#52525b' }}>
+                    {coords.lat.toFixed(5)}° N, {coords.lng.toFixed(5)}° E
+                  </div>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={fetchCurrentLocation}
+              disabled={locating}
+              title="Refresh device GPS lock"
+            >
+              <MdRefresh /> {locating ? 'Locating...' : 'Re-lock GPS'}
+            </button>
           </div>
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -748,6 +798,7 @@ const CreateReport = () => {
                       <button
                         type="button"
                         onClick={toggleCamera}
+                        aria-label="Switch camera"
                         style={{ 
                           width: '42px', 
                           height: '42px', 
@@ -771,6 +822,7 @@ const CreateReport = () => {
                       <button
                         type="button"
                         onClick={capturePhoto}
+                        aria-label="Capture flood photo"
                         style={{ 
                           width: '64px', 
                           height: '64px', 
@@ -825,7 +877,7 @@ const CreateReport = () => {
 
               {/* Dedicated Post-Capture Action Bar (Rendered cleanly beneath preview) */}
               {previewUrl && (
-                <div className="create-report-post-actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.65rem', marginTop: '0.75rem' }}>
+                <div className="create-report-post-actions post-capture-actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.65rem', marginTop: '0.75rem' }}>
                   <button 
                     type="button"
                     onClick={retakePhoto}

@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { MdWarning, MdMap, MdAddCircle, MdDescription } from 'react-icons/md';
+import { MdWarning, MdMap, MdAddCircle, MdDescription, MdArrowForward } from 'react-icons/md';
 import { AuthContext } from '../../context/AuthContext';
 import { getHeatmap, getMyReports } from '../../api/victimApi';
 import HeatmapView from '../../components/HeatmapView';
 import StatsCard from '../../components/StatsCard';
 import StatusBadge from '../../components/StatusBadge';
+import { sortByNewest } from '../../utils/dateUtils';
 
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -54,7 +55,7 @@ const VictimDashboard = () => {
 
   const activeZones = heatmapData.length;
 
-  const recentReports = [...myReports].slice(0, 5);
+  const recentReports = sortByNewest(myReports, ['createdAt', 'timestamp', 'date']).slice(0, 6);
 
   const getSeverityColor = (score) => {
     const num = Number(score) || 0;
@@ -67,10 +68,16 @@ const VictimDashboard = () => {
   if (loading) {
     return (
       <div className="page-container">
-        <div className="loading-container">
-          <div className="spinner"></div>
-          <p>Loading dashboard data...</p>
+        <div className="page-header">
+          <div className="skeleton skeleton-title" style={{ width: '240px', height: '2rem' }} />
+          <div className="skeleton skeleton-text" style={{ width: '360px', maxWidth: '100%' }} />
         </div>
+        <div className="grid-4" style={{ marginBottom: '2rem' }}>
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="glass-card skeleton-card skeleton" style={{ height: '122px' }} />
+          ))}
+        </div>
+        <div className="glass-card skeleton" style={{ height: '380px', borderRadius: '14px' }} />
       </div>
     );
   }
@@ -95,30 +102,34 @@ const VictimDashboard = () => {
           label={t('totalReports')}
           value={totalReports}
           color="#0284c7"
+          to="/victim/my-reports"
         />
         <StatsCard
           icon={MdWarning}
           label={t('avgSeverity')}
           value={avgSeverity}
           color="#d97706"
+          to="/victim/my-reports"
         />
         <StatsCard
           icon={MdWarning}
           label={t('highestSeverity')}
           value={highestSeverity}
           color="#e11d48"
+          to="/victim/my-reports"
         />
         <StatsCard
           icon={MdMap}
           label={t('activeZones')}
           value={activeZones}
           color="#059669"
+          to="/victim/heatmap"
         />
       </div>
 
       {/* Heatmap Section */}
       <div className="glass-card" style={{ marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
+        <div className="heatmap-section-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <MdMap style={{ fontSize: '1.5rem', color: 'var(--accent-blue)' }} />
             <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Live Flood Risk Heatmap</h2>
@@ -132,13 +143,13 @@ const VictimDashboard = () => {
 
       {/* Recent Reports Section */}
       <div className="glass-card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+        <div className="recent-reports-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <MdDescription style={{ fontSize: '1.5rem', color: 'var(--accent-blue)' }} />
             <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Recent Incident Reports</h2>
           </div>
-          <Link to="/victim/my-reports" style={{ fontSize: '0.875rem', fontWeight: 600 }}>
-            View All Reports ({totalReports}) &rarr;
+          <Link to="/victim/my-reports" style={{ fontSize: '0.875rem', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+            View All Reports ({totalReports}) <MdArrowForward size={15} />
           </Link>
         </div>
 
@@ -160,11 +171,14 @@ const VictimDashboard = () => {
               const severityColor = getSeverityColor(severity);
               const desc = report.description || '';
               const truncatedDesc = desc.length > 90 ? `${desc.substring(0, 90)}...` : desc;
+              const reportId = report.id || report._id;
 
               return (
-                <div
-                  key={report.id || idx}
-                  className="glass-card"
+                <Link
+                  key={reportId || idx}
+                  to={reportId ? `/victim/report-analysis?id=${reportId}` : '/victim/my-reports'}
+                  state={{ report }}
+                  className="glass-card interactive-card-link"
                   style={{
                     padding: '1.25rem',
                     display: 'flex',
@@ -186,7 +200,7 @@ const VictimDashboard = () => {
                     </p>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                       <span style={{ fontSize: '0.75rem', fontFamily: 'JetBrains Mono, monospace', color: 'var(--text-muted)' }}>SEVERITY:</span>
                       <span
@@ -205,13 +219,11 @@ const VictimDashboard = () => {
                       </span>
                     </div>
 
-                    {report.createdAt && (
-                      <span style={{ fontSize: '0.75rem', fontFamily: 'JetBrains Mono, monospace', color: 'var(--text-muted)' }}>
-                        {new Date(report.createdAt).toLocaleDateString()}
-                      </span>
-                    )}
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0284c7', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                      {report.createdAt ? new Date(report.createdAt).toLocaleDateString() : 'Analysis'} <MdArrowForward size={13} />
+                    </span>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>
@@ -220,8 +232,8 @@ const VictimDashboard = () => {
 
       {/* Floating Action Button (FAB) for Instant Reporting */}
       <Link to="/victim/create-report" className="fab-button" title="Report Flood Incident">
-        <MdAddCircle style={{ fontSize: '1.4rem' }} />
-        <span>+ Report Incident</span>
+        <MdAddCircle style={{ fontSize: '1.3rem' }} />
+        <span>Report Flood</span>
       </Link>
     </div>
   );

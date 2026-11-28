@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { sendResetOtp, resetPassword } from '../../api/authApi';
@@ -22,7 +22,16 @@ const ForgotPasswordPage = () => {
   const [error, setError] = useState('');
 
   const inputRefs = useRef([]);
+  const newPasswordRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (step === 2) {
+      requestAnimationFrame(() => inputRefs.current[0]?.focus());
+    } else if (step === 3) {
+      requestAnimationFrame(() => newPasswordRef.current?.focus());
+    }
+  }, [step]);
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -68,6 +77,7 @@ const ForgotPasswordPage = () => {
   // ── OTP digit handlers ────────────────────────────────────────────────
   const handleDigitChange = (index, value) => {
     if (!/^\d*$/.test(value)) return;
+    if (error) setError('');
     const digits = [...otpDigits];
     digits[index] = value.slice(-1);
     setOtpDigits(digits);
@@ -77,6 +87,12 @@ const ForgotPasswordPage = () => {
   const handleKeyDown = (index, e) => {
     if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
       inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && index > 0) {
+      e.preventDefault();
+      inputRefs.current[index - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && index < 5) {
+      e.preventDefault();
+      inputRefs.current[index + 1]?.focus();
     }
   };
 
@@ -209,12 +225,16 @@ const ForgotPasswordPage = () => {
               </label>
               <input
                 id="reset-email"
-                type="text"
+                type="email"
                 className="form-input"
                 placeholder="Enter your registered email"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  if (error) setError('');
+                }}
                 autoComplete="email"
+                autoFocus
                 required
               />
             </div>
@@ -290,12 +310,16 @@ const ForgotPasswordPage = () => {
               <label className="form-label" htmlFor="new-password">New Password</label>
               <div className="auth-input-wrapper">
                 <input
+                  ref={newPasswordRef}
                   id="new-password"
                   type={showNew ? 'text' : 'password'}
                   className="form-input"
                   placeholder="8 to 15 characters"
                   value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    if (error) setError('');
+                  }}
                   autoComplete="new-password"
                   required
                   minLength={8}
@@ -332,7 +356,10 @@ const ForgotPasswordPage = () => {
                   className="form-input"
                   placeholder="Re-enter new password"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (error) setError('');
+                  }}
                   autoComplete="new-password"
                   required
                 />

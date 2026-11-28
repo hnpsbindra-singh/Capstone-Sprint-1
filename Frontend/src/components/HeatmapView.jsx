@@ -8,11 +8,12 @@ import {
   MdDirections,
   MdLocationOn,
   MdRadar,
-  MdRefresh,
   MdClose,
   MdAddCircle,
   MdVolunteerActivism,
-  MdSearch
+  MdDarkMode,
+  MdSatellite,
+  MdMap
 } from 'react-icons/md';
 
 // Base map layer providers (verified working tile servers without watermarks)
@@ -21,7 +22,7 @@ const MAP_STYLES = {
   dark: {
     id: 'dark',
     name: 'Command Dark',
-    icon: '🌃',
+    Icon: MdDarkMode,
     url: cartoKey 
       ? `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key=${cartoKey}`
       : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
@@ -31,7 +32,7 @@ const MAP_STYLES = {
   satellite: {
     id: 'satellite',
     name: 'Satellite',
-    icon: '🛰️',
+    Icon: MdSatellite,
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
     subdomains: 'abc',
     attribution: '&copy; Esri World Imagery'
@@ -39,7 +40,7 @@ const MAP_STYLES = {
   streets: {
     id: 'streets',
     name: 'Streets',
-    icon: '🗺️',
+    Icon: MdMap,
     url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
     subdomains: 'abc',
     attribution: '&copy; OpenStreetMap contributors'
@@ -187,6 +188,7 @@ const HeatmapView = ({ data = [], role = null, onRequestFromZone = null, onDonat
             {Object.keys(MAP_STYLES).map((key) => {
               const style = MAP_STYLES[key];
               const isActive = activeStyle === key;
+              const StyleIcon = style.Icon;
               return (
                 <button
                   key={key}
@@ -194,8 +196,9 @@ const HeatmapView = ({ data = [], role = null, onRequestFromZone = null, onDonat
                   className={`hud-map-btn ${isActive ? 'active-map-btn' : ''}`}
                   onClick={() => setActiveStyle(key)}
                   title={`Switch map view to ${style.name}`}
+                  aria-pressed={isActive}
                 >
-                  <span className="map-btn-icon">{style.icon}</span>
+                  <span className="map-btn-icon"><StyleIcon size={14} /></span>
                   <span className="map-btn-text">{style.name}</span>
                 </button>
               );
@@ -208,6 +211,7 @@ const HeatmapView = ({ data = [], role = null, onRequestFromZone = null, onDonat
             className={`hud-action-btn ${showQuickList ? 'active-hud-btn' : ''}`}
             onClick={() => setShowQuickList(!showQuickList)}
             title="Toggle Monitored Zones List"
+            aria-expanded={showQuickList}
           >
             <MdFilterList /> Sector List ({filteredData.length})
           </button>
@@ -219,19 +223,24 @@ const HeatmapView = ({ data = [], role = null, onRequestFromZone = null, onDonat
         <span className="filter-ribbon-title">Filter Severity:</span>
         <div className="filter-chips-track">
           {[
-            { id: 'ALL', label: `All (${validData.length})` },
-            { id: 'CRITICAL', label: `🔴 Critical (${criticalZones})` },
-            { id: 'HIGH', label: `🟠 High (${highZones})` },
-            { id: 'MODERATE', label: '🟡 Moderate' },
-            { id: 'LOW', label: '🟢 Minor' }
+            { id: 'ALL', label: `All (${validData.length})`, dot: null },
+            { id: 'CRITICAL', label: `Critical (${criticalZones})`, dot: '#ef4444' },
+            { id: 'HIGH', label: `High (${highZones})`, dot: '#f97316' },
+            { id: 'MODERATE', label: 'Moderate', dot: '#f59e0b' },
+            { id: 'LOW', label: 'Minor', dot: '#10b981' }
           ].map(chip => (
             <button
               key={chip.id}
               type="button"
               className={`heatmap-filter-chip ${severityFilter === chip.id ? 'active-chip' : ''}`}
               onClick={() => setSeverityFilter(chip.id)}
+              aria-pressed={severityFilter === chip.id}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
             >
-              {chip.label}
+              {chip.dot && (
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', backgroundColor: chip.dot, flexShrink: 0 }} />
+              )}
+              <span>{chip.label}</span>
             </button>
           ))}
         </div>
@@ -350,12 +359,37 @@ const HeatmapView = ({ data = [], role = null, onRequestFromZone = null, onDonat
           })}
         </MapContainer>
 
+        {/* ── Empty Map State Overlay ── */}
+        {filteredData.length === 0 && (
+          <div className="heatmap-empty-overlay">
+            <MdRadar size={28} style={{ color: '#64748b', marginBottom: '0.4rem' }} />
+            <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#09090b', marginBottom: '0.25rem' }}>
+              {validData.length === 0 ? 'No Active Flood Hazards' : `No ${severityFilter.toLowerCase()} zones active`}
+            </div>
+            <p style={{ fontSize: '0.78rem', color: '#64748b', margin: 0, lineHeight: 1.45 }}>
+              {validData.length === 0
+                ? 'All monitored regions are currently clear of high-severity inundation.'
+                : 'Adjust the severity filter ribbon above to view other active sectors.'}
+            </p>
+            {severityFilter !== 'ALL' && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ marginTop: '0.75rem' }}
+                onClick={() => setSeverityFilter('ALL')}
+              >
+                Show All Sectors ({validData.length})
+              </button>
+            )}
+          </div>
+        )}
+
         {/* ── Slide-out Zone Drawer ── */}
         {showQuickList && (
           <div className="heatmap-zone-drawer animate-fade-in">
             <div className="drawer-header">
               <h4>Active Disaster Sectors</h4>
-              <button onClick={() => setShowQuickList(false)} className="drawer-close-btn" title="Close Drawer">
+              <button type="button" onClick={() => setShowQuickList(false)} className="drawer-close-btn" title="Close Drawer" aria-label="Close sector list">
                 <MdClose />
               </button>
             </div>
@@ -366,11 +400,26 @@ const HeatmapView = ({ data = [], role = null, onRequestFromZone = null, onDonat
                 filteredData.map((pt, i) => {
                   const sc = Number(pt.averageSeverity || pt.severityScore || 0);
                   const rk = getRiskColor(pt.riskLevel, sc);
+                  const isFocused = activeZone && activeZone.latitude === pt.latitude && activeZone.longitude === pt.longitude;
+                  const focusSector = () => {
+                    setActiveZone(pt);
+                    if (typeof window !== 'undefined' && window.innerWidth <= 640) {
+                      setShowQuickList(false);
+                    }
+                  };
                   return (
                     <div
                       key={i}
-                      className="drawer-zone-card"
-                      onClick={() => setActiveZone(pt)}
+                      role="button"
+                      tabIndex={0}
+                      className={`drawer-zone-card ${isFocused ? 'is-active' : ''}`}
+                      onClick={focusSector}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          focusSector();
+                        }
+                      }}
                     >
                       <div className="drawer-card-top">
                         <span className="drawer-badge" style={{ color: rk.main, backgroundColor: rk.badgeBg }}>

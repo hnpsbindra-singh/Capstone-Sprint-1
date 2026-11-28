@@ -80,13 +80,18 @@ const BrowseRequests = () => {
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  // Focus trap + ESC on modal
+  // Focus trap + ESC + scroll lock on modal
   useEffect(() => {
     if (!selectedRequest && !confirmedDonation) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     confirmBtnRef.current?.focus();
     const handler = (e) => { if (e.key === 'Escape') handleCloseModal(); };
     window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handler);
+    };
   }, [selectedRequest, confirmedDonation]);
 
   const handleOpenModal = (req) => {
@@ -262,7 +267,7 @@ const BrowseRequests = () => {
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
-                onClick={() => setActiveZoneFilter(null)}
+                onClick={() => { setActiveZoneFilter(null); setPage(1); }}
                 style={{ fontSize: '0.78rem', color: '#b91c1c', display: 'flex', alignItems: 'center', gap: '4px' }}
               >
                 <MdClose /> Show All Locations
@@ -312,37 +317,19 @@ const BrowseRequests = () => {
               }).length;
 
               return (
-                <div
+                <button
+                  type="button"
                   key={idx}
-                  onClick={() => setActiveZoneFilter(isSelected ? null : z)}
-                  style={{
-                    background: isSelected ? 'rgba(2, 132, 199, 0.08)' : '#ffffff',
-                    border: `2px solid ${isSelected ? 'var(--accent-ocean)' : 'var(--border-subtle)'}`,
-                    borderRadius: '10px',
-                    padding: '0.875rem 1rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '0.375rem',
-                    boxShadow: isSelected ? '0 4px 14px rgba(2, 132, 199, 0.18)' : '0 1px 3px rgba(0,0,0,0.03)'
+                  onClick={() => {
+                    setActiveZoneFilter(isSelected ? null : z);
+                    setPage(1);
                   }}
-                  onMouseEnter={e => {
-                    if (!isSelected) {
-                      e.currentTarget.style.borderColor = 'var(--accent-ocean)';
-                      e.currentTarget.style.transform = 'translateY(-2px)';
-                    }
-                  }}
-                  onMouseLeave={e => {
-                    if (!isSelected) {
-                      e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                      e.currentTarget.style.transform = 'translateY(0)';
-                    }
-                  }}
+                  aria-pressed={isSelected}
+                  className={`zone-selector-card ${isSelected ? 'is-selected' : ''}`}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '2px 8px', borderRadius: '12px', background: badgeBg, color: badgeColor }}>
-                      🚨 {z.riskLevel || 'HAZARD'}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 800, padding: '2px 8px', borderRadius: '12px', background: badgeBg, color: badgeColor, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <MdWarning size={12} /> {z.riskLevel || 'HAZARD'}
                     </span>
                     <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
                       Severity: <strong style={{ color: badgeColor }}>{sev.toFixed(1)}/10</strong>
@@ -350,17 +337,17 @@ const BrowseRequests = () => {
                   </div>
 
                   <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <MdLocationOn style={{ color: isSelected ? 'var(--accent-ocean)' : '#64748b' }} />
+                    <MdLocationOn style={{ color: isSelected ? '#0284c7' : '#64748b' }} />
                     <span>Sector ({z.latitude.toFixed(3)}, {z.longitude.toFixed(3)})</span>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', width: '100%' }}>
                     <span>{nearbyReqCount} NGO request{nearbyReqCount === 1 ? '' : 's'} here</span>
-                    <span style={{ color: isSelected ? 'var(--accent-ocean)' : 'var(--accent-ocean)', fontWeight: 700 }}>
+                    <span style={{ color: '#0284c7', fontWeight: 700 }}>
                       {isSelected ? '✓ Filtered' : 'Click to View →'}
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -387,8 +374,9 @@ const BrowseRequests = () => {
             </div>
           </div>
           <button
+            type="button"
             className="btn btn-secondary btn-sm"
-            onClick={() => setActiveZoneFilter(null)}
+            onClick={() => { setActiveZoneFilter(null); setPage(1); }}
             style={{ fontSize: '0.8rem', color: '#b91c1c' }}
           >
             <MdClose /> Clear Location Filter
@@ -424,9 +412,20 @@ const BrowseRequests = () => {
               type="text"
               className="search-box-input"
               placeholder="Search by item, title, or description…"
+              aria-label="Search NGO requests"
               value={searchTerm}
               onChange={e => { setSearchTerm(e.target.value); setPage(1); }}
             />
+            {searchTerm && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => { setSearchTerm(''); setPage(1); }}
+                aria-label="Clear search"
+              >
+                <MdClose size={14} />
+              </button>
+            )}
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
@@ -574,12 +573,12 @@ const BrowseRequests = () => {
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="pagination-bar">
-              <button className="page-btn" disabled={page === 1} onClick={() => setPage(p => p - 1)}>‹</button>
+            <div className="pagination-bar" role="navigation" aria-label="Requests pagination">
+              <button type="button" className="page-btn" disabled={page === 1} onClick={() => setPage(p => Math.max(1, p - 1))} aria-label="Previous page">‹</button>
               {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-                <button key={p} className={`page-btn ${p === page ? 'active' : ''}`} onClick={() => setPage(p)}>{p}</button>
+                <button type="button" key={p} className={`page-btn ${p === page ? 'active' : ''}`} onClick={() => setPage(p)} aria-current={p === page ? 'page' : undefined}>{p}</button>
               ))}
-              <button className="page-btn" disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>›</button>
+              <button type="button" className="page-btn" disabled={page === totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))} aria-label="Next page">›</button>
             </div>
           )}
         </>
@@ -598,7 +597,7 @@ const BrowseRequests = () => {
             style={{ background: '#ffffff', borderRadius: 'var(--radius-xl)', padding: '2rem', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(15,23,42,0.25)', position: 'relative', animation: 'fadeInScale 0.2s ease' }}
           >
             {/* Close btn */}
-            <button onClick={handleCloseModal} aria-label="Close" style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '1.1rem' }}>
+            <button type="button" onClick={handleCloseModal} aria-label="Close modal" className="modal-close-btn">
               <MdClose />
             </button>
 

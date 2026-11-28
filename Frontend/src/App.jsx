@@ -4,9 +4,11 @@ import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
+import Breadcrumb from './components/Breadcrumb';
 import OfflineBanner from './components/OfflineBanner';
 import ScrollToTop from './components/ScrollToTop';
 import InstallPrompt from './components/InstallPrompt';
+import { useAuth } from './context/AuthContext';
 import { Toaster } from 'react-hot-toast';
 
 // Landing & Auth Pages (Lazy Loaded)
@@ -58,11 +60,15 @@ function PageLoader() {
 }
 
 function DashboardLayout() {
+  const { user } = useAuth();
+  const isUnapprovedNgo = (user?.role || '').toUpperCase() === 'NGO' && user?.isApproved === false;
+
   return (
     <>
       <Navbar />
       <OfflineBanner />
       <main className="dashboard-main">
+        {!isUnapprovedNgo && <Breadcrumb />}
         <Suspense fallback={<PageLoader />}>
           <Routes>
             {/* Victim Routes */}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { MdVolunteerActivism, MdRefresh, MdSearch, MdDownload, MdInventory, MdAccessTime } from 'react-icons/md';
+import { MdVolunteerActivism, MdRefresh, MdSearch, MdDownload, MdInventory, MdAccessTime, MdClose } from 'react-icons/md';
 import { getDonations } from '../../api/adminApi';
 import StatusBadge from '../../components/StatusBadge';
 import DataTable, { CopyableId, DateTimeCell } from '../../components/DataTable';
@@ -164,9 +164,20 @@ const AllDonations = () => {
               type="text"
               className="search-box-input"
               placeholder="Search by item name, donor ID, donation ID, or NGO request ID..."
+              aria-label="Search all donations"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
+            {searchTerm && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+              >
+                <MdClose size={14} />
+              </button>
+            )}
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>

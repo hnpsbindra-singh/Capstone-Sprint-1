@@ -17,6 +17,7 @@
   /* Functional Accents */
   --accent-ocean: #09090b;
   --accent-ocean-dark: #27272a;
+  --accent-blue: #0284c7;
   --accent-blue-glow: rgba(9, 9, 11, 0.08);
   --accent-cyan: #0284c7;
   --accent-teal: #0d9488;
@@ -105,7 +106,7 @@ a {
   transition: color var(--transition-fast);
 }
 
-a:hover {
+a:not(.btn):not(.rp-btn):not(.fab-button):not(.popup-directions-btn):not(.dt-action-btn):hover {
   color: #52525b;
 }
 
@@ -410,6 +411,7 @@ a:hover {
 .btn-primary:hover:not(:disabled) {
   background: #27272a;
   border-color: #27272a;
+  color: #ffffff;
 }
 
 .btn-secondary {
@@ -421,6 +423,7 @@ a:hover {
 .btn-secondary:hover:not(:disabled) {
   background: #f4f4f5;
   border-color: #d4d4d8;
+  color: var(--text-primary);
 }
 
 .btn-success {
@@ -432,6 +435,7 @@ a:hover {
 .btn-success:hover:not(:disabled) {
   background: #15803d;
   border-color: #15803d;
+  color: #ffffff;
 }
 
 .btn-danger {
@@ -443,6 +447,7 @@ a:hover {
 .btn-danger:hover:not(:disabled) {
   background: #b91c1c;
   border-color: #b91c1c;
+  color: #ffffff;
 }
 
 .btn-sm {
@@ -989,7 +994,7 @@ a:hover {
 /* ── Role card grid ── */
 .role-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.625rem;
   margin-bottom: 0.5rem;
 }
@@ -1055,7 +1060,7 @@ a:hover {
     grid-template-columns: 1fr;
   }
   .role-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1205,6 +1210,7 @@ a:hover {
   align-items: center;
   position: relative;
   gap: 0.35rem;
+  flex: 1;
 }
 
 .step-dot {
@@ -1563,7 +1569,7 @@ a:hover {
   width: 100%;
   min-height: 42px;
   box-sizing: border-box;
-  padding: 0.6rem 0.875rem 0.6rem 2.25rem;
+  padding: 0.6rem 2.25rem 0.6rem 2.25rem;
   background: #ffffff;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -1586,6 +1592,30 @@ a:hover {
   color: var(--text-muted);
   font-size: 1rem;
   pointer-events: none;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: #e4e4e7;
+  color: #52525b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all var(--transition-fast);
+}
+
+.search-clear-btn:hover {
+  background: #d4d4d8;
+  color: #09090b;
 }
 
 .filter-pills-container {
@@ -1666,6 +1696,7 @@ a:hover {
 .fab-button:hover {
   background: #27272a;
   border-color: #27272a;
+  color: #ffffff;
   transform: translateY(-1px);
 }
 
@@ -3836,18 +3867,19 @@ body.high-contrast-mode .search-box-input {
   justify-content: center;
   gap: 0.35rem;
   width: 100%;
-  padding: 0.375rem;
+  padding: 0.45rem 0.5rem;
   background: #0284c7;
   color: #ffffff;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 700;
-  border-radius: 4px;
+  border-radius: 6px;
   text-decoration: none;
   transition: background var(--transition-fast);
 }
 
 .popup-directions-btn:hover {
   background: #0369a1;
+  color: #ffffff;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -3914,7 +3946,7 @@ input, textarea, select {
 /* Improve tap target sizes on mobile (WCAG 2.5.5) while safeguarding compact controls */
 @media (pointer: coarse) {
   .btn, .rp-btn, .action-btn, .mobile-nav-link,
-  button:not(.app-lang-btn):not(.compact-btn):not(.tag-btn):not(.btn-icon-xs),
+  button:not(.app-lang-btn):not(.compact-btn):not(.tag-btn):not(.btn-icon-xs):not(.auth-eye-btn):not(.dt-id-chip):not(.dt-page-btn):not(.dt-density-btn):not(.hud-map-btn):not(.heatmap-filter-chip):not(.pin-copy-btn):not(.modal-close-btn):not(.search-clear-btn):not(.drawer-close-btn),
   a.btn, a.rp-btn,
   input[type="checkbox"], input[type="radio"] {
     min-height: 44px;
@@ -4145,14 +4177,14 @@ input, textarea, select {
     font-size: 1.75rem !important;
   }
 
-  /* Role grid — 2 compact columns on phone */
+  /* Role grid — single clean stack on small phone */
   .role-grid {
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: 1fr !important;
     gap: 0.5rem !important;
   }
 
   .role-card {
-    padding: 0.625rem 0.75rem !important;
+    padding: 0.75rem 0.875rem !important;
   }
 
   /* OTP boxes — shrink slightly */
@@ -4290,6 +4322,10 @@ input, textarea, select {
     display: grid !important;
     grid-template-columns: repeat(3, 1fr) !important;
     gap: 0.25rem !important;
+  }
+
+  .hud-switcher-label {
+    display: none !important;
   }
 
   .hud-map-btn {
@@ -5085,8 +5121,8 @@ input, textarea, select {
     min-width: 40px;
   }
 
-  /* Readable body text floor */
-  p, li, td, th, label, span, div {
+  /* Readable body text floor without flattening headings, badges, or numeric KPIs */
+  p, li, .page-subtitle, .dt-desc-clamp, .admin-card-desc, .mobile-report-card-desc {
     font-size: max(0.8125rem, 13px);
     line-height: 1.55;
   }
@@ -5534,7 +5570,7 @@ pre, code {
   /* JetBrains Mono text (coordinates, telemetry) */
   [style*="JetBrains Mono"], [style*="monospace"] {
     font-size: max(0.72rem, 11.5px);
-    word-break: break-all;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -6488,6 +6524,227 @@ body.high-contrast-mode .dt-cell-primary,
 body.high-contrast-mode .dt-datetime-date,
 body.high-contrast-mode .dt-table tbody td {
   color: #ffffff !important;
+}
+
+/* ==========================================================================
+   POLISH ENHANCEMENTS: INTERACTIVE CARDS, MODALS, SKELETONS, PRINT
+   ========================================================================== */
+
+/* Prevent ScrollToTop button from overlapping FAB on VictimDashboard */
+body:has(.fab-button) .scroll-to-top-btn,
+.scroll-to-top-btn.has-fab-offset {
+  bottom: 5.5rem;
+}
+
+@media (max-width: 640px) {
+  body:has(.fab-button) .scroll-to-top-btn,
+  .scroll-to-top-btn.has-fab-offset {
+    bottom: max(5rem, calc(5rem + var(--safe-bottom))) !important;
+  }
+}
+
+/* Clickable Telemetry KPI Cards */
+.kpi-card-link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  border-radius: var(--radius-md);
+}
+
+.kpi-card-link:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 2px;
+}
+
+.kpi-card-link .telemetry-card {
+  height: 100%;
+  cursor: pointer;
+}
+
+.kpi-card-link:hover .telemetry-card {
+  border-color: #09090b;
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.08);
+  transform: translateY(-2px);
+}
+
+.telemetry-link-arrow {
+  font-size: 0.75rem;
+  color: #a1a1aa;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  transition: transform var(--transition-fast), color var(--transition-fast);
+}
+
+.kpi-card-link:hover .telemetry-link-arrow {
+  color: #09090b;
+  transform: translate(2px, -2px);
+}
+
+/* Clickable report cards */
+.interactive-card-link {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease, box-shadow 180ms ease;
+  text-decoration: none;
+  color: inherit;
+}
+
+.interactive-card-link:hover {
+  border-color: #09090b !important;
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.08);
+  transform: translateY(-2px);
+}
+
+/* Zone Selector Card (BrowseRequests & CreateRequest) */
+.zone-selector-card {
+  background: #ffffff;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.875rem 1rem;
+  cursor: pointer;
+  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  text-align: left;
+  width: 100%;
+  font-family: inherit;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.zone-selector-card:hover {
+  border-color: #0284c7;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.12);
+}
+
+.zone-selector-card.is-selected {
+  background: rgba(2, 132, 199, 0.06);
+  border: 2px solid #0284c7;
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.18);
+}
+
+/* Unified Modal Close Button */
+.modal-close-btn {
+  position: absolute;
+  top: 1.125rem;
+  right: 1.125rem;
+  background: #f4f4f5;
+  border: 1px solid #e4e4e7;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #52525b;
+  font-size: 1.1rem;
+  transition: all var(--transition-fast);
+  padding: 0;
+}
+
+.modal-close-btn:hover {
+  background: #e4e4e7;
+  color: #09090b;
+}
+
+.pin-copy-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: background var(--transition-fast);
+}
+
+.pin-copy-btn:hover {
+  background: rgba(2, 132, 199, 0.12);
+}
+
+/* Sortable th focus visibility */
+.dt-th-sortable:focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: -2px;
+  background: #f1f5f9 !important;
+}
+
+/* Heatmap Empty Overlay & Active Drawer Card */
+.heatmap-empty-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 900;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  text-align: center;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  max-width: 320px;
+  width: calc(100% - 2rem);
+}
+
+.drawer-zone-card.is-active {
+  background: #f0f9ff;
+  border-color: #0284c7;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.12);
+}
+
+/* Breadcrumb wrapper inside DashboardLayout */
+.breadcrumb-bar-wrap {
+  max-width: 1380px;
+  margin: 0 auto;
+  padding: 1.25rem 1.75rem 0;
+}
+
+.breadcrumb-bar-wrap .breadcrumb-nav {
+  margin-bottom: 0;
+}
+
+.breadcrumb-bar-wrap + .page-container {
+  padding-top: 1.125rem;
+}
+
+@media (max-width: 640px) {
+  .breadcrumb-bar-wrap {
+    padding: 0.875rem 0.85rem 0;
+  }
+  .breadcrumb-bar-wrap + .page-container {
+    padding-top: 0.75rem !important;
+  }
+}
+
+/* Print optimization for Incident Report Analysis */
+@media print {
+  .app-navbar-header,
+  .scroll-to-top-btn,
+  .breadcrumb-bar-wrap,
+  .report-action-bar,
+  .report-bottom-nav,
+  .fab-button {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
+
+  .page-container {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+
+  .glass-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    border-color: #cbd5e1 !important;
+  }
 }
 
 

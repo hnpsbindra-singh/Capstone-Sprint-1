@@ -273,7 +273,7 @@ const LandingPage = () => {
             <Link to="/register?role=DONOR" className="rp-btn rp-btn-primary rp-btn-lg">
               <MdVolunteerActivism size={18} /> Donate Relief Supplies
             </Link>
-            <Link to="/login" className="rp-btn rp-btn-outline rp-btn-lg">
+            <Link to={token && user?.role ? `/${user.role.toLowerCase()}/heatmap` : '/login'} className="rp-btn rp-btn-outline rp-btn-lg">
               <MdMap size={18} /> View Live Flood Map
             </Link>
           </div>
@@ -342,10 +342,12 @@ const LandingPage = () => {
                 <div className="rp-heatmap-preview-grid">
                   <div className="rp-sector-list">
                     {SECTOR_HOTSPOTS.map((sec, idx) => (
-                      <div
+                      <button
+                        type="button"
                         key={sec.id}
                         className={`rp-sector-item ${selectedHotspot === idx ? 'active' : ''}`}
                         onClick={() => setSelectedHotspot(idx)}
+                        aria-pressed={selectedHotspot === idx}
                       >
                         <div>
                           <strong style={{ fontSize: '0.9rem', color: '#09090b' }}>{sec.name}</strong>
@@ -356,7 +358,7 @@ const LandingPage = () => {
                         <span className={`rp-sector-badge ${sec.level === 'Critical' || sec.level === 'Catastrophic' ? 'critical' : 'high'}`}>
                           {sec.level} ({sec.severity})
                         </span>
-                      </div>
+                      </button>
                     ))}
                   </div>
 

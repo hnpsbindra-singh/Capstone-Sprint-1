@@ -48,6 +48,24 @@ const MyDonations = () => {
 
   useEffect(() => { fetchDonations(); }, [fetchDonations]);
 
+  // Escape key & scroll lock when modals are open
+  useEffect(() => {
+    if (!selectedDonation && !dispatchModalDonation) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (!dispatchSubmitting) setDispatchModalDonation(null);
+        setSelectedDonation(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedDonation, dispatchModalDonation, dispatchSubmitting]);
+
   const formatDate = (dateValue, fallbackId = null) => formatDateTime(dateValue, fallbackId);
 
   const formatRelative = (date) => {
@@ -63,10 +81,17 @@ const MyDonations = () => {
 
   const copyPin = (pin, donationId) => {
     if (!pin) return;
-    navigator.clipboard.writeText(String(pin));
-    setCopiedPinId(donationId);
-    toast.success(`Handoff PIN ${pin} copied to clipboard!`);
-    setTimeout(() => setCopiedPinId(null), 2500);
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(String(pin))
+        .then(() => {
+          setCopiedPinId(donationId);
+          toast.success(`Handoff PIN ${pin} copied to clipboard!`);
+          setTimeout(() => setCopiedPinId(null), 2500);
+        })
+        .catch(() => {
+          toast.error('Unable to copy PIN automatically');
+        });
+    }
   };
 
   const openDispatchModal = (donation) => {
@@ -170,7 +195,24 @@ const MyDonations = () => {
         <div className="filter-toolbar">
           <div className="search-box-wrapper">
             <MdSearch className="search-icon-inside" />
-            <input type="text" className="search-box-input" placeholder="Search donations by item name..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+            <input
+              type="text"
+              className="search-box-input"
+              placeholder="Search donations by item name..."
+              aria-label="Search donations"
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+              >
+                <MdClose size={14} />
+              </button>
+            )}
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
@@ -244,9 +286,11 @@ const MyDonations = () => {
                     </span>
                     <button
                       type="button"
+                      className="pin-copy-btn"
                       onClick={() => copyPin(donation.verificationCode, donationId)}
                       title="Copy 6-digit PIN"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '1px', display: 'flex', alignItems: 'center', color: isCopied ? '#16a34a' : '#64748b' }}
+                      aria-label="Copy 6-digit PIN"
+                      style={{ color: isCopied ? '#16a34a' : '#64748b' }}
                     >
                       {isCopied ? <MdCheck size={13} /> : <MdContentCopy size={12} />}
                     </button>
@@ -346,9 +390,11 @@ const MyDonations = () => {
                     </span>
                     <button
                       type="button"
+                      className="pin-copy-btn"
                       onClick={() => copyPin(donation.verificationCode, donationId)}
                       title="Copy 6-digit PIN"
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center', color: isCopied ? '#16a34a' : 'var(--text-muted)' }}
+                      aria-label="Copy 6-digit PIN"
+                      style={{ color: isCopied ? '#16a34a' : 'var(--text-muted)' }}
                     >
                       {isCopied ? <MdCheck size={14} /> : <MdContentCopy size={13} />}
                     </button>
@@ -395,9 +441,10 @@ const MyDonations = () => {
             style={{ background: '#ffffff', borderRadius: 'var(--radius-xl)', padding: '2rem', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(15,23,42,0.25)', position: 'relative', animation: 'fadeInScale 0.2s ease' }}
           >
             <button
+              type="button"
               onClick={() => !dispatchSubmitting && setDispatchModalDonation(null)}
-              aria-label="Close"
-              style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '1.1rem' }}
+              aria-label="Close dispatch modal"
+              className="modal-close-btn"
             >
               <MdClose />
             </button>
@@ -417,15 +464,15 @@ const MyDonations = () => {
             </div>
 
             <form onSubmit={handleDispatchSubmit}>
-              <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.375rem' }}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="dispatch-method">
                   Delivery Method
                 </label>
                 <select
-                  className="form-control"
+                  id="dispatch-method"
+                  className="form-select"
                   value={dispatchForm.deliveryMethod}
                   onChange={e => setDispatchForm(prev => ({ ...prev, deliveryMethod: e.target.value }))}
-                  style={{ width: '100%', padding: '0.625rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', fontWeight: 600 }}
                 >
                   <option value="COURIER">Courier / Postal Service</option>
                   <option value="SELF_DROPOFF">Self Drop-off (Personal Vehicle)</option>
@@ -435,59 +482,60 @@ const MyDonations = () => {
 
               {dispatchForm.deliveryMethod === 'COURIER' ? (
                 <>
-                  <div style={{ marginBottom: '1rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.375rem' }}>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="dispatch-carrier">
                       Courier / Carrier Name
                     </label>
                     <input
+                      id="dispatch-carrier"
                       type="text"
-                      className="form-control"
+                      className="form-input"
                       placeholder="e.g. BlueDart, Delhivery, DTDC, India Post, FedEx"
                       value={dispatchForm.carrier}
                       onChange={e => setDispatchForm(prev => ({ ...prev, carrier: e.target.value }))}
-                      style={{ width: '100%', padding: '0.625rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}
                     />
                   </div>
-                  <div style={{ marginBottom: '1rem' }}>
-                    <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.375rem' }}>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="dispatch-tracking">
                       Tracking / Consignment Number
                     </label>
                     <input
+                      id="dispatch-tracking"
                       type="text"
-                      className="form-control"
+                      className="form-input"
                       placeholder="e.g. BD-89234821"
                       value={dispatchForm.trackingNumber}
                       onChange={e => setDispatchForm(prev => ({ ...prev, trackingNumber: e.target.value }))}
-                      style={{ width: '100%', padding: '0.625rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', fontFamily: 'monospace' }}
+                      style={{ fontFamily: "'JetBrains Mono', monospace" }}
                     />
                   </div>
                 </>
               ) : (
-                <div style={{ marginBottom: '1rem' }}>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.375rem' }}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="dispatch-vehicle">
                     Vehicle or Contact Reference
                   </label>
                   <input
+                    id="dispatch-vehicle"
                     type="text"
-                    className="form-control"
+                    className="form-input"
                     placeholder="e.g. Vehicle plate, driver contact or 'Self drop'"
                     value={dispatchForm.carrier}
                     onChange={e => setDispatchForm(prev => ({ ...prev, carrier: e.target.value }))}
-                    style={{ width: '100%', padding: '0.625rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}
                   />
                 </div>
               )}
 
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.375rem' }}>
+              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+                <label className="form-label" htmlFor="dispatch-eta">
                   Estimated Arrival / Drop-off Time
                 </label>
                 <input
+                  id="dispatch-eta"
                   type="datetime-local"
-                  className="form-control"
+                  className="form-input"
                   value={dispatchForm.estimatedArrival}
                   onChange={e => setDispatchForm(prev => ({ ...prev, estimatedArrival: e.target.value }))}
-                  style={{ width: '100%', padding: '0.625rem', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}
                 />
               </div>
 
@@ -536,7 +584,7 @@ const MyDonations = () => {
             style={{ background: '#ffffff', borderRadius: 'var(--radius-xl)', padding: '2rem', width: '100%', maxWidth: '480px', boxShadow: '0 24px 64px rgba(15,23,42,0.25)', position: 'relative', animation: 'fadeInScale 0.2s ease', maxHeight: '90vh', overflowY: 'auto' }}
           >
             {/* Close btn */}
-            <button onClick={() => setSelectedDonation(null)} aria-label="Close" style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', background: '#f1f5f9', border: 'none', borderRadius: '50%', width: '32px', height: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '1.1rem' }}>
+            <button type="button" onClick={() => setSelectedDonation(null)} aria-label="Close delivery details modal" className="modal-close-btn">
               <MdClose />
             </button>
 

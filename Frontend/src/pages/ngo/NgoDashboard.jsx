@@ -62,9 +62,17 @@ const NgoDashboard = () => {
 
   if (loading) {
     return (
-      <div className="loading-container">
-        <div className="spinner"></div>
-        <p>Loading NGO Dashboard...</p>
+      <div className="page-container">
+        <div className="page-header">
+          <div className="skeleton skeleton-title" style={{ width: '220px', height: '2rem' }} />
+          <div className="skeleton skeleton-text" style={{ width: '360px', maxWidth: '100%' }} />
+        </div>
+        <div className="grid-4" style={{ marginBottom: '2rem' }}>
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="glass-card skeleton-card skeleton" style={{ height: '122px' }} />
+          ))}
+        </div>
+        <div className="glass-card skeleton" style={{ height: '380px', borderRadius: '14px' }} />
       </div>
     );
   }
@@ -108,24 +116,28 @@ const NgoDashboard = () => {
           label="Total Requests" 
           value={totalRequests} 
           color="#09090b" 
+          to="/ngo/my-requests"
         />
         <StatsCard 
           icon={MdInventory} 
           label="Open Shortages" 
           value={openRequests} 
           color="#d97706" 
+          to="/ngo/my-requests"
         />
         <StatsCard 
           icon={MdCheckCircle} 
           label="Fulfilled" 
           value={completedRequests} 
           color="#16a34a" 
+          to="/ngo/my-requests"
         />
         <StatsCard 
           icon={MdLocalShipping} 
           label="Inbound Shipments" 
           value={pendingDonations} 
           color="#0284c7" 
+          to="/ngo/manage-donations"
         />
       </div>
 
@@ -186,7 +198,7 @@ const NgoDashboard = () => {
                     <StatusBadge status={req.status} />
                   </div>
 
-                  <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', lineClamp: 2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {req.description}
                   </p>
 

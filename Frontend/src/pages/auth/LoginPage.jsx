@@ -112,8 +112,13 @@ const LoginPage = () => {
               className="form-input"
               placeholder="name@example.com"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                if (error) setError('');
+              }}
               autoComplete="email"
+              autoFocus
+              aria-invalid={Boolean(error)}
               required
             />
           </div>
@@ -134,8 +139,12 @@ const LoginPage = () => {
                 className="form-input"
                 placeholder="Enter your password (8-15 characters)"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError('');
+                }}
                 autoComplete="current-password"
+                aria-invalid={Boolean(error)}
                 required
                 minLength={8}
                 maxLength={15}

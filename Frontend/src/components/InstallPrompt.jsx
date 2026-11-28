@@ -88,8 +88,8 @@ const InstallPrompt = () => {
             <div style={titleS}>Install ResQFlow</div>
             <div style={subS}>Add to home screen for quick emergency access</div>
           </div>
-          <button style={btnS} onClick={handleInstall}><MdDownload size={16} />Install</button>
-          <button style={xBtn} onClick={handleDismiss}><MdClose size={20} /></button>
+          <button type="button" style={btnS} onClick={handleInstall}><MdDownload size={16} />Install</button>
+          <button type="button" style={xBtn} onClick={handleDismiss} aria-label="Dismiss install banner"><MdClose size={20} /></button>
         </div>
       )}
 
@@ -100,7 +100,7 @@ const InstallPrompt = () => {
               <div style={iconWrap}><MdPhoneAndroid size={26} color="#fff" /></div>
               <div style={titleS}>Install ResQFlow on iOS</div>
             </div>
-            <button style={xBtn} onClick={handleDismiss}><MdClose size={20} /></button>
+            <button type="button" style={xBtn} onClick={handleDismiss} aria-label="Dismiss iOS install tip"><MdClose size={20} /></button>
           </div>
           <div style={{ color: "#94a3b8", fontSize: "13px", lineHeight: 1.6 }}>
             Tap the <strong style={{ color: "#38bdf8" }}>Share</strong> button in Safari, then{" "}

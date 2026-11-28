@@ -184,10 +184,12 @@ const CreateRequest = () => {
       {/* Header */}
       <div className="page-header" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
         <button 
+          type="button"
           className="btn btn-secondary btn-sm"
           onClick={() => navigate(-1)}
           style={{ padding: '0.5rem' }}
           title="Go Back"
+          aria-label="Go Back"
         >
           <MdArrowBack style={{ fontSize: '1.25rem' }} />
         </button>
@@ -236,7 +238,7 @@ const CreateRequest = () => {
                 maxLength={100}
                 required
               />
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'right', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.75rem', color: formData.title.length >= 90 ? '#d97706' : 'var(--text-muted)', textAlign: 'right', marginTop: '0.25rem', fontWeight: formData.title.length >= 90 ? 700 : 400 }}>
                 {formData.title.length} / 100 characters
               </div>
             </div>
@@ -257,7 +259,7 @@ const CreateRequest = () => {
                 maxLength={500}
                 required
               />
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'right', marginTop: '0.25rem' }}>
+              <div style={{ fontSize: '0.75rem', color: formData.description.length >= 450 ? '#d97706' : 'var(--text-muted)', textAlign: 'right', marginTop: '0.25rem', fontWeight: formData.description.length >= 450 ? 700 : 400 }}>
                 {formData.description.length} / 500 characters
               </div>
             </div>
@@ -389,25 +391,16 @@ const CreateRequest = () => {
                       const badgeColor = isCrit ? '#ef4444' : isHigh ? '#f97316' : '#d97706';
 
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={idx}
                           onClick={() => handleSelectZone({ target: { value: String(idx) } })}
-                          style={{
-                            background: isSelected ? 'rgba(2, 132, 199, 0.08)' : '#ffffff',
-                            border: `2px solid ${isSelected ? 'var(--accent-ocean)' : 'var(--border-subtle)'}`,
-                            borderRadius: '10px',
-                            padding: '0.875rem 1rem',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s ease',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '0.4rem',
-                            boxShadow: isSelected ? '0 4px 12px rgba(2, 132, 199, 0.15)' : 'none'
-                          }}
+                          aria-pressed={isSelected}
+                          className={`zone-selector-card ${isSelected ? 'is-selected' : ''}`}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '2px 8px', borderRadius: '12px', background: badgeBg, color: badgeColor }}>
-                              🚨 {z.riskLevel || 'HAZARD'}
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                            <span style={{ fontSize: '0.75rem', fontWeight: 800, padding: '2px 8px', borderRadius: '12px', background: badgeBg, color: badgeColor, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <MdWarning size={12} /> {z.riskLevel || 'HAZARD'}
                             </span>
                             <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
                               Severity: <strong style={{ color: badgeColor }}>{sev.toFixed(1)}/10</strong>
@@ -415,17 +408,17 @@ const CreateRequest = () => {
                           </div>
 
                           <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <MdLocationOn style={{ color: isSelected ? 'var(--accent-ocean)' : '#64748b' }} />
+                            <MdLocationOn style={{ color: isSelected ? '#0284c7' : '#64748b' }} />
                             <span>Lat: {z.latitude.toFixed(4)}, Lon: {z.longitude.toFixed(4)}</span>
                           </div>
 
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.72rem', color: 'var(--text-muted)', width: '100%' }}>
                             <span>{z.reportCount || 1} distress report{(z.reportCount || 1) > 1 ? 's' : ''}</span>
-                            <span style={{ color: isSelected ? 'var(--accent-ocean)' : 'var(--text-muted)', fontWeight: 700 }}>
+                            <span style={{ color: isSelected ? '#0284c7' : 'var(--text-muted)', fontWeight: 700 }}>
                               {isSelected ? '✓ Selected' : 'Click to Select'}
                             </span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>

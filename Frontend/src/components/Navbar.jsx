@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import { 
@@ -62,6 +62,7 @@ const getInitials = (name, role) => {
 
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const closeBtnRef = useRef(null);
   const location = useLocation();
   const { t, lang, changeLanguage } = useLanguage();
 
@@ -102,11 +103,12 @@ const Navbar = () => {
     setMobileOpen(false);
   }, [location.pathname]);
 
-  // Lock background scroll when drawer is open
+  // Lock background scroll and move focus into drawer when open
   useEffect(() => {
     if (mobileOpen) {
       const prevOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
+      requestAnimationFrame(() => closeBtnRef.current?.focus());
       return () => {
         document.body.style.overflow = prevOverflow;
       };
@@ -315,10 +317,12 @@ const Navbar = () => {
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          padding: 5px 8px;
-          border-radius: 6px;
+          padding: 5px 8px 5px 9px;
+          margin-left: 2px;
+          border-radius: 0 9999px 9999px 0;
           background: transparent;
           border: none;
+          border-left: 1px solid #e4e4e7;
           color: #71717a;
           font-size: 0.75rem;
           font-weight: 700;
@@ -392,7 +396,8 @@ const Navbar = () => {
             font-size: 1.08rem;
           }
 
-          .app-role-badge {
+          .app-role-badge,
+          .app-ngo-pending-pill {
             display: none !important;
           }
         }
@@ -606,6 +611,7 @@ const Navbar = () => {
             </span>
             {isUnapprovedNgo && (
               <span
+                className="app-ngo-pending-pill"
                 style={{
                   fontSize: '0.6875rem',
                   fontWeight: 800,
@@ -647,6 +653,7 @@ const Navbar = () => {
                 className={`app-lang-btn ${lang === 'EN' ? 'active' : ''}`}
                 onClick={() => changeLanguage('EN')}
                 aria-label="Switch to English"
+                aria-pressed={lang === 'EN'}
               >
                 EN
               </button>
@@ -655,6 +662,7 @@ const Navbar = () => {
                 className={`app-lang-btn ${lang === 'HI' ? 'active' : ''}`}
                 onClick={() => changeLanguage('HI')}
                 aria-label="Switch to Hindi"
+                aria-pressed={lang === 'HI'}
               >
                 HI
               </button>
@@ -668,12 +676,6 @@ const Navbar = () => {
               {username ? (
                 <span className="app-user-name" title={username}>{username}</span>
               ) : null}
-              <span
-                className="app-role-badge"
-                style={{ color: roleTheme.color, backgroundColor: roleTheme.bg }}
-              >
-                {roleTheme.label}
-              </span>
               <button
                 type="button"
                 onClick={logout}
@@ -731,6 +733,7 @@ const Navbar = () => {
               </Link>
 
               <button
+                ref={closeBtnRef}
                 type="button"
                 className="app-drawer-close-btn"
                 onClick={() => setMobileOpen(false)}

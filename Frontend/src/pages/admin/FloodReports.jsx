@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { MdWarning, MdRefresh, MdLocationOn, MdSearch, MdDownload, MdDeleteOutline } from 'react-icons/md';
+import { MdWarning, MdRefresh, MdLocationOn, MdSearch, MdDownload, MdDeleteOutline, MdClose } from 'react-icons/md';
 import { getReports, softDeleteReport } from '../../api/adminApi';
 import { useLanguage } from '../../context/LanguageContext';
 import ConfirmModal from '../../components/ConfirmModal';
@@ -263,9 +263,20 @@ const FloodReports = () => {
               type="text"
               className="search-box-input"
               placeholder="Search reports by title, description, or victim ID..."
+              aria-label="Search flood reports"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
+            {searchTerm && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+              >
+                <MdClose size={14} />
+              </button>
+            )}
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>Severity:</span>

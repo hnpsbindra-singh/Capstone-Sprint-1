@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { MdDescription, MdAddCircle, MdRefresh, MdLocationOn, MdSearch, MdDownload, MdArrowUpward, MdArrowDownward, MdUnfoldMore, MdAccessTime, MdAnalytics, MdCloudUpload, MdWifiOff } from 'react-icons/md';
+import { MdDescription, MdAddCircle, MdRefresh, MdLocationOn, MdSearch, MdDownload, MdClose, MdAccessTime, MdAnalytics, MdCloudUpload, MdWifiOff } from 'react-icons/md';
 import { getMyReports, createFloodReport } from '../../api/victimApi';
 import { getQueuedReports, syncQueuedReports } from '../../utils/offlineQueue';
 import StatusBadge from '../../components/StatusBadge';
@@ -265,7 +265,24 @@ const MyReports = () => {
         <div className="filter-toolbar">
           <div className="search-box-wrapper">
             <MdSearch className="search-icon-inside" />
-            <input type="text" className="search-box-input" placeholder="Search reports by title or description..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+            <input
+              type="text"
+              className="search-box-input"
+              placeholder="Search reports by title or description..."
+              aria-label="Search flood reports"
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+              >
+                <MdClose size={14} />
+              </button>
+            )}
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Severity:</span>

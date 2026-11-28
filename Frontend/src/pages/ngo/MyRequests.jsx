@@ -5,7 +5,7 @@ import { getMyRequests } from '../../api/ngoApi';
 import StatusBadge from '../../components/StatusBadge';
 import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
-import { MdInventory, MdAddCircle, MdRefresh, MdLocationOn, MdEmail, MdAccessTime } from 'react-icons/md';
+import { MdInventory, MdAddCircle, MdRefresh, MdLocationOn, MdEmail, MdAccessTime, MdSearch, MdClose } from 'react-icons/md';
 
 const MyRequests = () => {
   const navigate = useNavigate();
@@ -13,12 +13,16 @@ const MyRequests = () => {
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterStatus, setFilterStatus] = useState('ALL');
+  const [lastFetched, setLastFetched] = useState(null);
 
   const fetchRequests = async () => {
     setLoading(true);
     try {
       const data = await getMyRequests();
       setRequests(sortByNewest(Array.isArray(data) ? data : [], ['createdAt', 'updatedAt', 'date']));
+      setLastFetched(new Date());
     } catch (error) {
       console.error('Error loading my requests:', error);
       toast.error('Failed to load your resource requests');
@@ -31,11 +35,43 @@ const MyRequests = () => {
     fetchRequests();
   }, [getUserId]);
 
+  const formatRelative = (date) => {
+    if (!date) return '';
+    const diffMs = Date.now() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffH = Math.floor(diffMin / 60);
+    return diffH < 24 ? `${diffH}h ago` : `${Math.floor(diffH / 24)}d ago`;
+  };
+
+  const filteredRequests = requests.filter((req) => {
+    const q = searchTerm.toLowerCase();
+    const matchesSearch =
+      (req.title || '').toLowerCase().includes(q) ||
+      (req.description || '').toLowerCase().includes(q) ||
+      (req.resourceNeeded || '').toLowerCase().includes(q) ||
+      (req.deliveryAddress || '').toLowerCase().includes(q);
+    const needed = req.quantityNeeded || 1;
+    const received = req.quantityReceived || 0;
+    const isFulfilled = received >= needed || (req.status || '').toUpperCase() === 'COMPLETED';
+    if (filterStatus === 'OPEN') return matchesSearch && !isFulfilled;
+    if (filterStatus === 'COMPLETED') return matchesSearch && isFulfilled;
+    return matchesSearch;
+  });
+
   if (loading) {
     return (
-      <div className="loading-container">
-        <div className="spinner"></div>
-        <p>Loading your requests...</p>
+      <div className="page-container">
+        <div className="page-header">
+          <div className="skeleton skeleton-title" style={{ width: '240px', height: '2rem' }} />
+          <div className="skeleton skeleton-text" style={{ width: '360px', maxWidth: '100%' }} />
+        </div>
+        <div className="grid-2">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="glass-card skeleton-card skeleton" style={{ height: '220px' }} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -47,9 +83,15 @@ const MyRequests = () => {
         <div>
           <h1 className="page-title">My Resource Requests</h1>
           <p className="page-subtitle">Track the status and progress of relief supplies requested by your organization</p>
+          {lastFetched && (
+            <div className="last-updated-badge" style={{ marginTop: '0.375rem' }}>
+              <MdAccessTime size={12} /> Updated {formatRelative(lastFetched)}
+            </div>
+          )}
         </div>
         <div className="ngo-manage-header-actions" style={{ display: 'flex', gap: '0.75rem' }}>
           <button
+            type="button"
             className="btn btn-secondary btn-sm"
             onClick={fetchRequests}
             title="Refresh list"
@@ -59,6 +101,7 @@ const MyRequests = () => {
             Refresh
           </button>
           <button
+            type="button"
             className="btn btn-primary"
             onClick={() => navigate('/ngo/create-request')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
@@ -69,28 +112,83 @@ const MyRequests = () => {
         </div>
       </div>
 
+      {/* Filter Toolbar */}
+      {requests.length > 0 && (
+        <div className="filter-toolbar">
+          <div className="search-box-wrapper">
+            <MdSearch className="search-icon-inside" />
+            <input
+              type="text"
+              className="search-box-input"
+              placeholder="Search requests by title, resource, or drop-off address..."
+              aria-label="Search resource requests"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                className="search-clear-btn"
+                onClick={() => setSearchTerm('')}
+                aria-label="Clear search"
+              >
+                <MdClose size={14} />
+              </button>
+            )}
+          </div>
+          <div className="filter-pills-container">
+            <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
+            {['ALL', 'OPEN', 'COMPLETED'].map((status) => (
+              <button
+                key={status}
+                type="button"
+                className={`filter-pill-btn ${filterStatus === status ? 'active' : ''}`}
+                onClick={() => setFilterStatus(status)}
+              >
+                {status}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Content / List */}
-      {requests.length === 0 ? (
+      {filteredRequests.length === 0 ? (
         <div className="glass-card empty-state">
           <div className="empty-state-icon">
             <MdInventory />
           </div>
-          <h3 className="empty-state-text">No Resource Requests Found</h3>
+          <h3 className="empty-state-text">
+            {requests.length === 0 ? 'No Resource Requests Found' : 'No matching requests found'}
+          </h3>
           <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem', fontSize: '0.9375rem' }}>
-            You have not submitted any relief resource requests yet.
+            {requests.length === 0
+              ? 'You have not submitted any relief resource requests yet.'
+              : 'Try clearing your search query or status filter.'}
           </p>
-          <button
-            className="btn btn-primary"
-            onClick={() => navigate('/ngo/create-request')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-          >
-            <MdAddCircle style={{ fontSize: '1.25rem' }} />
-            Create Request
-          </button>
+          {requests.length === 0 ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => navigate('/ngo/create-request')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <MdAddCircle style={{ fontSize: '1.25rem' }} />
+              Create Request
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => { setSearchTerm(''); setFilterStatus('ALL'); }}
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid-2 stagger">
-          {requests.map((req) => {
+          {filteredRequests.map((req) => {
             const needed = req.quantityNeeded || 1;
             const received = req.quantityReceived || 0;
             const percentage = Math.min(100, Math.round((received / needed) * 100));
