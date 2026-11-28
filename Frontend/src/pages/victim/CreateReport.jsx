@@ -17,18 +17,12 @@ import {
   MdInfo,
   MdWaterDrop,
   MdWarning,
-  MdMap,
-  MdPhotoLibrary
+  MdMap
 } from 'react-icons/md';
 import { createFloodReport } from '../../api/victimApi';
 import { enqueueOfflineReport } from '../../utils/offlineQueue';
 import { useLanguage } from '../../context/LanguageContext';
 import AiScanningModal from '../../components/AiScanningModal';
-
-// ==============================================================================
-// FEATURE TOGGLE: Set to false to disable gallery and enforce live camera only
-// ==============================================================================
-const ALLOW_GALLERY_UPLOAD = false;
 
 const CreateReport = () => {
   const navigate = useNavigate();
@@ -40,6 +34,7 @@ const CreateReport = () => {
   const [coords, setCoords] = useState(null);
   const [addressLabel, setAddressLabel] = useState('Detecting current location...');
   const [locating, setLocating] = useState(true);
+  const [gpsError, setGpsError] = useState(null);
   
   // Live Camera state
   const [imageFile, setImageFile] = useState(null);
@@ -52,12 +47,18 @@ const CreateReport = () => {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
 
-  // 1. Automatically fetch & lock current GPS location on mount
+  // 1. Automatically fetch & lock current GPS location on mount (no default fallback)
   const fetchCurrentLocation = () => {
+    setGpsError(null);
+    setCoords(null);
+    setAddressLabel('Detecting current location...');
+
     if (!navigator.geolocation) {
-      toast.error('Geolocation is not supported by your browser.');
-      setLocating(false);
+      const msg = 'Geolocation is not supported by your browser. GPS is required to report a flood.';
+      toast.error(msg);
+      setGpsError(msg);
       setAddressLabel('GPS not supported');
+      setLocating(false);
       return;
     }
 
@@ -67,6 +68,7 @@ const CreateReport = () => {
         const lat = position.coords.latitude;
         const lng = position.coords.longitude;
         setCoords({ lat, lng });
+        setGpsError(null);
 
         // Reverse geocode to get human-readable city & area
         try {
@@ -84,9 +86,18 @@ const CreateReport = () => {
       },
       (error) => {
         console.error('Error fetching GPS location:', error);
-        toast.error('Failed to get precise GPS. Please enable location permissions.');
-        setCoords({ lat: 19.0760, lng: 72.8777 });
-        setAddressLabel('Default GPS Lock (19.0760, 72.8777)');
+        let msg = 'Failed to get precise GPS. Please turn on device location and allow permission.';
+        if (error?.code === 1) {
+          msg = 'Location permission denied. Please allow GPS access to capture and submit a flood report.';
+        } else if (error?.code === 2) {
+          msg = 'GPS location is unavailable. Please turn on device location services and retry.';
+        } else if (error?.code === 3) {
+          msg = 'GPS lock timed out. Please ensure location services are on and retry.';
+        }
+        toast.error(msg);
+        setCoords(null);
+        setGpsError(msg);
+        setAddressLabel('GPS disabled or unavailable');
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
@@ -149,18 +160,21 @@ const CreateReport = () => {
     fetchCurrentLocation();
   }, []);
 
-  // Activate camera when user switches to 'camera' step
+  // Activate camera only when on 'camera' step AND live GPS is locked
   useEffect(() => {
-    if (step === 'camera' && !previewUrl) {
+    if (step === 'camera' && !previewUrl && coords && !locating) {
       startCamera(facingMode);
+    } else {
+      stopCamera();
     }
     return () => {
       stopCamera();
     };
-  }, [step, previewUrl, startCamera, stopCamera, facingMode]);
+  }, [step, previewUrl, coords, locating, startCamera, stopCamera, facingMode]);
 
   // Flip camera between rear and front
   const toggleCamera = () => {
+    if (!coords || locating) return;
     const nextMode = facingMode === 'environment' ? 'user' : 'environment';
     setFacingMode(nextMode);
     startCamera(nextMode);
@@ -168,6 +182,10 @@ const CreateReport = () => {
 
   // Capture still frame from live video
   const capturePhoto = () => {
+    if (!coords || locating) {
+      toast.error('GPS location must be enabled and locked before capturing a photo.');
+      return;
+    }
     if (!videoRef.current) return;
 
     const video = videoRef.current;
@@ -195,92 +213,23 @@ const CreateReport = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setImageFile(null);
     setPreviewUrl(null);
-    startCamera(facingMode);
-  };
-
-  // Helper to optimize and normalize large/AI-generated images before sending to backend
-  const optimizeImageFile = (file) => {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const maxDim = 1600;
-          let width = img.width;
-          let height = img.height;
-          if (width > maxDim || height > maxDim) {
-            if (width > height) {
-              height = Math.round((height * maxDim) / width);
-              width = maxDim;
-            } else {
-              width = Math.round((width * maxDim) / height);
-              height = maxDim;
-            }
-          }
-
-          const canvas = document.createElement('canvas');
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-
-          canvas.toBlob(
-            (blob) => {
-              if (blob) {
-                const safeName = `flood_evidence_${Date.now()}.jpg`;
-                const optimizedFile = new File([blob], safeName, { type: 'image/jpeg' });
-                resolve({ file: optimizedFile, previewUrl: URL.createObjectURL(blob) });
-              } else {
-                resolve({ file, previewUrl: URL.createObjectURL(file) });
-              }
-            },
-            'image/jpeg',
-            0.88
-          );
-        };
-        img.onerror = () => resolve({ file, previewUrl: URL.createObjectURL(file) });
-        img.src = e.target.result;
-      };
-      reader.onerror = () => resolve({ file, previewUrl: URL.createObjectURL(file) });
-      reader.readAsDataURL(file);
-    });
-  };
-
-  // Upload/Select photo from gallery for testing
-  const handleGalleryFileSelect = async (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast.error('Please select a valid image file.');
-        return;
-      }
-      toast.loading('Processing and optimizing image...', { id: 'image-opt' });
-      try {
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
-        const { file: optimizedFile, previewUrl: newPreview } = await optimizeImageFile(file);
-        setImageFile(optimizedFile);
-        setPreviewUrl(newPreview);
-        stopCamera();
-        toast.success('Image ready for analysis!', { id: 'image-opt' });
-      } catch (err) {
-        setImageFile(file);
-        setPreviewUrl(URL.createObjectURL(file));
-        stopCamera();
-        toast.dismiss('image-opt');
-      }
+    if (!coords || locating) {
+      toast.error('Please enable and lock GPS before capturing a live photo.');
+      return;
     }
+    startCamera(facingMode);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!imageFile) {
-      toast.error('Please capture a live photo of the flood area using the camera.');
+    if (locating || !coords || typeof coords.lat !== 'number' || typeof coords.lng !== 'number') {
+      toast.error('Precise GPS location is required. Enable GPS and lock your location before submitting.');
       return;
     }
 
-    if (!coords) {
-      toast.error('Acquiring your current GPS location. Please wait a moment...');
+    if (!imageFile) {
+      toast.error('Please capture a live photo of the flood area using the camera.');
       return;
     }
 
@@ -620,24 +569,8 @@ const CreateReport = () => {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <label style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  Visual Incident Evidence <span style={{ color: '#dc2626' }}>*</span>
+                  Visual Incident Evidence (Live Camera Only) <span style={{ color: '#dc2626' }}>*</span>
                 </label>
-                
-                {ALLOW_GALLERY_UPLOAD && !previewUrl && (
-                  <label
-                    className="btn btn-secondary btn-sm"
-                    style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', margin: 0 }}
-                    title="Select an image from gallery/files"
-                  >
-                    <MdPhotoLibrary style={{ color: 'var(--accent-ocean)' }} /> Choose from Files
-                    <input 
-                      type="file" 
-                      accept="image/*" 
-                      onChange={handleGalleryFileSelect} 
-                      style={{ display: 'none' }} 
-                    />
-                  </label>
-                )}
               </div>
 
               {/* Camera Viewfinder / Preview Container */}
@@ -655,8 +588,36 @@ const CreateReport = () => {
                   border: '1.5px solid var(--border-subtle)'
                 }}
               >
-                {/* State A: Preview of Captured Photo */}
-                {previewUrl ? (
+                {/* State 0: GPS Missing or Locating -> Block image capture/upload */}
+                {locating ? (
+                  <div style={{ padding: '2rem 1.25rem', textAlign: 'center', color: '#e2e8f0', width: '100%' }}>
+                    <MdMyLocation style={{ fontSize: '2.5rem', color: '#38bdf8', marginBottom: '0.5rem', animation: 'spin 1.2s linear infinite' }} />
+                    <div style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '0.35rem', color: '#f8fafc' }}>
+                      Locking GPS Location…
+                    </div>
+                    <p style={{ fontSize: '0.825rem', color: '#94a3b8', maxWidth: '360px', margin: '0 auto', lineHeight: 1.45 }}>
+                      Please wait while we acquire your device GPS coordinates. Camera capture unlocks once your location is verified.
+                    </p>
+                  </div>
+                ) : !coords ? (
+                  <div style={{ padding: '2rem 1.25rem', textAlign: 'center', color: '#e2e8f0', width: '100%' }}>
+                    <MdLock style={{ fontSize: '2.75rem', color: '#f87171', marginBottom: '0.5rem' }} />
+                    <div style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '0.35rem', color: '#fca5a5' }}>
+                      GPS Location Required
+                    </div>
+                    <p style={{ fontSize: '0.825rem', color: '#cbd5e1', maxWidth: '380px', margin: '0 auto 1.25rem auto', lineHeight: 1.45 }}>
+                      {gpsError || 'GPS is turned off or permission was denied. Flood image capture and submission are disabled without a live GPS lock.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={fetchCurrentLocation}
+                      className="btn btn-primary btn-sm"
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <MdMyLocation /> Enable & Re-lock GPS
+                    </button>
+                  </div>
+                ) : previewUrl ? (
                   <div style={{ 
                     width: '100%', 
                     position: 'relative', 
@@ -750,18 +711,6 @@ const CreateReport = () => {
                       >
                         <MdRefresh /> Retry Camera
                       </button>
-                      <label
-                        className="btn btn-secondary btn-sm"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}
-                      >
-                        <MdPhotoLibrary /> Pick from Files
-                        <input 
-                          type="file" 
-                          accept="image/*" 
-                          onChange={handleGalleryFileSelect} 
-                          style={{ display: 'none' }} 
-                        />
-                      </label>
                     </div>
                   </div>
                 ) : (
@@ -822,6 +771,7 @@ const CreateReport = () => {
                       <button
                         type="button"
                         onClick={capturePhoto}
+                        disabled={!coords || locating}
                         aria-label="Capture flood photo"
                         style={{ 
                           width: '64px', 
@@ -843,33 +793,8 @@ const CreateReport = () => {
                         <MdCameraAlt />
                       </button>
 
-                      {/* Gallery Upload Icon */}
-                      <label
-                        style={{ 
-                          width: '42px', 
-                          height: '42px', 
-                          borderRadius: '50%', 
-                          background: 'rgba(15, 23, 42, 0.75)', 
-                          backdropFilter: 'blur(8px)', 
-                          border: '1px solid rgba(255,255,255,0.25)', 
-                          color: '#ffffff', 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          justifyContent: 'center', 
-                          fontSize: '1.2rem',
-                          cursor: 'pointer',
-                          margin: 0
-                        }}
-                        title="Upload from gallery"
-                      >
-                        <MdPhotoLibrary />
-                        <input 
-                          type="file" 
-                          accept="image/*" 
-                          onChange={handleGalleryFileSelect} 
-                          style={{ display: 'none' }} 
-                        />
-                      </label>
+                      {/* Spacer to keep shutter centered opposite Flip Camera */}
+                      <div style={{ width: '42px', height: '42px' }} aria-hidden="true" />
                     </div>
                   </div>
                 )}
@@ -877,27 +802,15 @@ const CreateReport = () => {
 
               {/* Dedicated Post-Capture Action Bar (Rendered cleanly beneath preview) */}
               {previewUrl && (
-                <div className="create-report-post-actions post-capture-actions" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.65rem', marginTop: '0.75rem' }}>
+                <div className="create-report-post-actions post-capture-actions" style={{ display: 'flex', justifyContent: 'center', marginTop: '0.75rem' }}>
                   <button 
                     type="button"
                     onClick={retakePhoto}
                     className="btn btn-secondary"
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '0.85rem', padding: '0.65rem' }}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '0.85rem', padding: '0.65rem 1.25rem', width: '100%' }}
                   >
                     <MdCameraAlt /> Retake Live Photo
                   </button>
-                  <label
-                    className="btn btn-secondary"
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '0.85rem', padding: '0.65rem', cursor: 'pointer', margin: 0 }}
-                  >
-                    <MdPhotoLibrary /> Choose Different File
-                    <input 
-                      type="file" 
-                      accept="image/*" 
-                      onChange={handleGalleryFileSelect} 
-                      style={{ display: 'none' }} 
-                    />
-                  </label>
                 </div>
               )}
             </div>
@@ -906,7 +819,7 @@ const CreateReport = () => {
             <div style={{ background: 'rgba(2, 132, 199, 0.05)', border: '1px solid rgba(2, 132, 199, 0.2)', borderRadius: '10px', padding: '0.875rem 1rem', display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
               <MdInfo style={{ color: 'var(--accent-ocean)', fontSize: '1.25rem', flexShrink: 0, marginTop: '2px' }} />
               <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                <strong style={{ color: 'var(--text-primary)' }}>Live Verification:</strong> Image is captured directly from your device sensor. The AI vision model evaluates flood depth and severity upon submission.
+                <strong style={{ color: 'var(--text-primary)' }}>Live Verification:</strong> Image is captured directly from your device sensor with live GPS verification. Gallery uploads are disabled.
               </div>
             </div>
 
@@ -914,7 +827,7 @@ const CreateReport = () => {
             <button 
               type="submit" 
               className="btn btn-primary"
-              disabled={submitting || locating || !imageFile}
+              disabled={submitting || locating || !coords || !imageFile}
               style={{ padding: '0.9rem', fontSize: '1.05rem', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', width: '100%', marginTop: '0.5rem' }}
             >
               <MdShield size={20} />
