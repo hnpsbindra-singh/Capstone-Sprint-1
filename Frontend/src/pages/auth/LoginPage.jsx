@@ -1,10 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
 import toast from 'react-hot-toast';
+import { MdClose, MdContentCopy, MdCheck, MdVpnKey } from 'react-icons/md';
 import { useAuth } from '../../context/AuthContext';
 import { login as loginApi } from '../../api/authApi';
 import AuthLayout from '../../components/AuthLayout';
+
+const SAMPLE_CREDENTIALS = [
+  { role: 'NGO', email: 'bindra8484@gmail.com', password: '12345678', color: '#16a34a', bg: '#ecfdf5', border: '#a7f3d0' },
+  { role: 'Victim', email: 'hnps.bindra@gmail.com', password: '12345678', color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+  { role: 'Donor', email: 'bindranimar2@gmail.com', password: '12345678', color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+  { role: 'Admin', email: 'international.hopes.vp@gmail.com', password: '12345678', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+];
 
 const LoginPage = () => {
   const [username, setUsername] = useState('');
@@ -12,9 +20,46 @@ const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showSampleCreds, setShowSampleCreds] = useState(false);
+  const [copiedRole, setCopiedRole] = useState(null);
+  const credsPopoverRef = useRef(null);
 
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!showSampleCreds) return;
+    const handleOutside = (e) => {
+      if (credsPopoverRef.current && !credsPopoverRef.current.contains(e.target)) {
+        setShowSampleCreds(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setShowSampleCreds(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [showSampleCreds]);
+
+  const handleUseCredential = (cred) => {
+    setUsername(cred.email);
+    setPassword(cred.password);
+    if (error) setError('');
+    setShowSampleCreds(false);
+    toast.success(`Filled ${cred.role} credentials`);
+  };
+
+  const handleCopyCredential = (e, cred) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(`${cred.email} / ${cred.password}`);
+    setCopiedRole(cred.role);
+    toast.success(`Copied ${cred.role} credentials`);
+    setTimeout(() => setCopiedRole(null), 1600);
+  };
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -90,6 +135,80 @@ const LoginPage = () => {
   return (
     <AuthLayout>
       <div className="auth-card animate-fade-in-up">
+        {/* Sample Credentials Trigger Icon & Popup Bar */}
+        <div className="demo-creds-anchor" ref={credsPopoverRef}>
+          <button
+            type="button"
+            className={`demo-creds-trigger ${showSampleCreds ? 'is-open' : ''}`}
+            onClick={() => setShowSampleCreds((prev) => !prev)}
+            title="Sample demo credentials"
+            aria-label="Toggle sample credentials"
+            aria-expanded={showSampleCreds}
+          >
+            <MdVpnKey size={16} />
+          </button>
+
+          {showSampleCreds && (
+            <div className="demo-creds-popover" role="dialog" aria-label="Sample Demo Credentials">
+              <div className="demo-creds-header">
+                <div>
+                  <div className="demo-creds-title">Sample Credentials</div>
+                  <div className="demo-creds-subtitle">Click a role to auto-fill login</div>
+                </div>
+                <button
+                  type="button"
+                  className="demo-creds-close"
+                  onClick={() => setShowSampleCreds(false)}
+                  aria-label="Close sample credentials"
+                >
+                  <MdClose size={15} />
+                </button>
+              </div>
+
+              <div className="demo-creds-list">
+                {SAMPLE_CREDENTIALS.map((cred) => {
+                  const isCopied = copiedRole === cred.role;
+                  return (
+                    <div
+                      key={cred.role}
+                      role="button"
+                      tabIndex={0}
+                      className="demo-cred-row"
+                      onClick={() => handleUseCredential(cred)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleUseCredential(cred);
+                        }
+                      }}
+                    >
+                      <div className="demo-cred-top">
+                        <span
+                          className="demo-cred-role"
+                          style={{ color: cred.color, background: cred.bg, borderColor: cred.border }}
+                        >
+                          {cred.role}
+                        </span>
+                        <button
+                          type="button"
+                          className={`demo-cred-copy ${isCopied ? 'is-copied' : ''}`}
+                          onClick={(e) => handleCopyCredential(e, cred)}
+                          title={`Copy ${cred.role} email & password`}
+                          aria-label={`Copy ${cred.role} credentials`}
+                        >
+                          {isCopied ? <MdCheck size={13} /> : <MdContentCopy size={12} />}
+                        </button>
+                      </div>
+                      <div className="demo-cred-email">{cred.email}</div>
+                      <div className="demo-cred-pass">Pass: {cred.password}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
         {/* Brand */}
         <div className="auth-brand">
           <span className="auth-brand-name">ResQFlow</span>

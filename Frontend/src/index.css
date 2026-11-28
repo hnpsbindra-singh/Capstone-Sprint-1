@@ -6747,5 +6747,178 @@ body:has(.fab-button) .scroll-to-top-btn,
   }
 }
 
+/* ==========================================================================
+   LOGIN PAGE — SAMPLE CREDENTIALS ICON & POPUP BAR
+   ========================================================================== */
+
+.demo-creds-anchor {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 30;
+}
+
+.demo-creds-trigger {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+
+.demo-creds-trigger:hover,
+.demo-creds-trigger.is-open {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+}
+
+.demo-creds-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 310px;
+  max-width: calc(100vw - 3rem);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow:
+    0 16px 36px -6px rgba(15, 23, 42, 0.18),
+    0 4px 12px -2px rgba(15, 23, 42, 0.08);
+  padding: 0.75rem;
+  animation: fadeInScale 0.16s ease;
+}
+
+.demo-creds-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.6rem;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.demo-creds-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.25;
+}
+
+.demo-creds-subtitle {
+  font-size: 0.72rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.demo-creds-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: #f1f5f9;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.demo-creds-close:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+.demo-creds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.demo-cred-row {
+  padding: 0.55rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: all 140ms ease;
+  text-align: left;
+}
+
+.demo-cred-row:hover {
+  background: #ffffff;
+  border-color: #0284c7;
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.1);
+}
+
+.demo-cred-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 4px;
+}
+
+.demo-cred-role {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 9999px;
+  border: 1px solid;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.demo-cred-copy {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.demo-cred-copy:hover {
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.demo-cred-copy.is-copied {
+  color: #15803d;
+  border-color: #86efac;
+  background: #ecfdf5;
+}
+
+.demo-cred-email {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #0f172a;
+  word-break: break-all;
+}
+
+.demo-cred-pass {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.71rem;
+  color: #64748b;
+  margin-top: 1px;
+}
+
+
 
 
