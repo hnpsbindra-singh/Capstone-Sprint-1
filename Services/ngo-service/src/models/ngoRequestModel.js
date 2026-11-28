@@ -63,13 +63,30 @@ const ngoRequestSchema = new mongoose.Schema(
   },
   {
     collection: 'ResourceRequest',
-    timestamps: false,
+    timestamps: true,
+    toJSON: {
+      transform: (_doc, ret) => {
+        if (!ret.createdAt && ret._id && typeof ret._id.getTimestamp === 'function') {
+          ret.createdAt = ret._id.getTimestamp();
+        }
+        return ret;
+      },
+    },
+    toObject: {
+      transform: (_doc, ret) => {
+        if (!ret.createdAt && ret._id && typeof ret._id.getTimestamp === 'function') {
+          ret.createdAt = ret._id.getTimestamp();
+        }
+        return ret;
+      },
+    },
   }
 );
 
 ngoRequestSchema.index({ location: '2dsphere' });
-ngoRequestSchema.index({ ngoId: 1 });
-ngoRequestSchema.index({ status: 1 });
+ngoRequestSchema.index({ ngoId: 1, createdAt: -1 });
+ngoRequestSchema.index({ status: 1, createdAt: -1 });
+ngoRequestSchema.index({ createdAt: -1, _id: -1 });
 
 const NgoRequest = mongoose.model('NgoRequest', ngoRequestSchema);
 

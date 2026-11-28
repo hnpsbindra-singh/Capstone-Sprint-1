@@ -85,10 +85,10 @@ class NgoService {
   }
 
   /**
-   * Get all requests created by the authenticated NGO
+   * Get all requests created by the authenticated NGO (newest first)
    */
   async getMyRequests(ngoId) {
-    return NgoRequest.find({ ngoId });
+    return NgoRequest.find({ ngoId }).sort({ createdAt: -1, _id: -1 });
   }
 
   /**
@@ -241,7 +241,7 @@ class NgoService {
   // ─── Inter-Service Internal Endpoints ─────────────────────────────────────
 
   async getAllRequests() {
-    return NgoRequest.find();
+    return NgoRequest.find().sort({ createdAt: -1, _id: -1 });
   }
 
   async getRequestById(id) {

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useContext, useCallback } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { getMyDonations, dispatchDonation } from '../../api/donorApi';
 import StatusBadge from '../../components/StatusBadge';
+import { formatDateTime, formatRecordDateTime, getRecordTimestampMs } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
 import { 
   MdVolunteerActivism, MdInventory, MdSearch, MdDownload, MdRefresh, 
@@ -53,14 +54,7 @@ const MyDonations = () => {
 
   useEffect(() => { fetchDonations(); }, [fetchDonations]);
 
-  const formatDate = (dateValue) => {
-    if (!dateValue) return 'N/A';
-    try {
-      const d = new Date(dateValue);
-      if (isNaN(d.getTime())) return String(dateValue);
-      return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    } catch { return String(dateValue); }
-  };
+  const formatDate = (dateValue, fallbackId = null) => formatDateTime(dateValue, fallbackId);
 
   const formatRelative = (date) => {
     if (!date) return '';
@@ -131,7 +125,7 @@ const MyDonations = () => {
       `"${d.deliveryMethod || ''}"`,
       `"${(d.carrier || '').replace(/"/g, '""')}"`,
       `"${(d.trackingNumber || '').replace(/"/g, '""')}"`,
-      `"${formatDate(d.createdAt || d.donatedAt || d.date)}"`,
+      `"${formatRecordDateTime(d, ['donatedAt', 'createdAt', 'date'])}"`,
       `"${(d.ngoDeliveryAddress || '').replace(/"/g, '""')}"`,
       `"${d.ngoContactEmail || ''}"`
     ]);
@@ -164,10 +158,10 @@ const MyDonations = () => {
 
   const sorted = [...filtered].sort((a, b) => {
     let av = sortKey === 'quantity' ? Number(a.quantity) || 0
-           : sortKey === 'createdAt' ? new Date(a.createdAt || a.donatedAt || 0).getTime()
+           : sortKey === 'createdAt' ? getRecordTimestampMs(a, ['donatedAt', 'createdAt', 'date'])
            : (a[sortKey] || '').toString().toLowerCase();
     let bv = sortKey === 'quantity' ? Number(b.quantity) || 0
-           : sortKey === 'createdAt' ? new Date(b.createdAt || b.donatedAt || 0).getTime()
+           : sortKey === 'createdAt' ? getRecordTimestampMs(b, ['donatedAt', 'createdAt', 'date'])
            : (b[sortKey] || '').toString().toLowerCase();
     if (av < bv) return sortDir === 'asc' ? -1 : 1;
     if (av > bv) return sortDir === 'asc' ? 1 : -1;
@@ -300,7 +294,7 @@ const MyDonations = () => {
                             <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>—</span>
                           )}
                         </td>
-                        <td style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>{formatDate(donation.createdAt || donation.donatedAt || donation.date)}</td>
+                        <td style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</td>
                         <td style={{ textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                             {statusStr === 'ACCEPTED' && (
@@ -353,7 +347,7 @@ const MyDonations = () => {
 
                   <div className="admin-card-meta">
                     <span>Qty: <strong style={{ color: 'var(--accent-ocean)' }}>{donation.quantity}</strong></span>
-                    <span>{formatDate(donation.createdAt || donation.donatedAt || donation.date)}</span>
+                    <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
                   </div>
 
                   {donation.carrier && donation.trackingNumber && (
@@ -518,7 +512,7 @@ const MyDonations = () => {
                   Estimated Arrival / Drop-off Time
                 </label>
                 <input
-                  type="date"
+                  type="datetime-local"
                   className="form-control"
                   value={dispatchForm.estimatedArrival}
                   onChange={e => setDispatchForm(prev => ({ ...prev, estimatedArrival: e.target.value }))}
@@ -659,6 +653,18 @@ const MyDonations = () => {
                   <MdPhone style={{ color: 'var(--accent-ocean)' }} />
                   <span style={{ color: 'var(--text-muted)' }}>NGO Phone: </span>
                   <strong>{selectedDonation.ngoContactPhone}</strong>
+                </div>
+              )}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <MdAccessTime style={{ color: 'var(--accent-ocean)' }} />
+                <span style={{ color: 'var(--text-muted)' }}>Donated At: </span>
+                <strong>{formatRecordDateTime(selectedDonation, ['donatedAt', 'createdAt', 'date'])}</strong>
+              </div>
+              {selectedDonation.deliveredAt && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <MdAccessTime style={{ color: '#059669' }} />
+                  <span style={{ color: 'var(--text-muted)' }}>Delivered At: </span>
+                  <strong>{formatDateTime(selectedDonation.deliveredAt)}</strong>
                 </div>
               )}
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>

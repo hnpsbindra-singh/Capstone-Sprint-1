@@ -3,6 +3,7 @@ import toast from 'react-hot-toast';
 import { MdVolunteerActivism, MdRefresh, MdSearch, MdDownload } from 'react-icons/md';
 import { getDonations } from '../../api/adminApi';
 import StatusBadge from '../../components/StatusBadge';
+import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 
 const AllDonations = () => {
   const [donations, setDonations] = useState([]);
@@ -14,7 +15,7 @@ const AllDonations = () => {
     setLoading(true);
     try {
       const data = await getDonations();
-      setDonations(Array.isArray(data) ? data : []);
+      setDonations(sortByNewest(Array.isArray(data) ? data : [], ['donatedAt', 'createdAt', 'date']));
     } catch (error) {
       console.error('Error fetching donations:', error);
       toast.error('Failed to fetch donations');
@@ -27,28 +28,6 @@ const AllDonations = () => {
     fetchDonations();
   }, []);
 
-  const formatDate = (timestamp) => {
-    if (!timestamp) return 'N/A';
-    try {
-      let date;
-      if (typeof timestamp === 'number') {
-        date = new Date(timestamp < 10000000000 ? timestamp * 1000 : timestamp);
-      } else {
-        date = new Date(timestamp);
-      }
-      if (isNaN(date.getTime())) return String(timestamp);
-      return date.toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    } catch (e) {
-      return String(timestamp);
-    }
-  };
-
   // CSV Export function
   const exportToCSV = () => {
     if (!donations || donations.length === 0) {
@@ -57,12 +36,12 @@ const AllDonations = () => {
     }
     const headers = ['Donation ID', 'Donor ID', 'Item Name', 'Quantity', 'Status', 'Donated At', 'NGO Request ID'];
     const rows = filteredDonations.map(d => [
-      `"${d.id || ''}"`,
+      `"${d.id || d._id || ''}"`,
       `"${d.donorId || ''}"`,
       `"${(d.itemName || '').replace(/"/g, '""')}"`,
       d.quantity || 0,
       `"${d.status || 'PENDING'}"`,
-      `"${formatDate(d.donatedAt)}"`,
+      `"${formatRecordDateTime(d, ['donatedAt', 'createdAt', 'date'])}"`,
       `"${d.ngoRequestId || ''}"`
     ]);
 
@@ -178,9 +157,9 @@ const AllDonations = () => {
                 </thead>
                 <tbody>
                   {filteredDonations.map((donation) => (
-                    <tr key={donation.id || Math.random()}>
+                    <tr key={donation.id || donation._id || Math.random()}>
                       <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                        {donation.id ? String(donation.id) : 'N/A'}
+                        {(donation.id || donation._id) ? String(donation.id || donation._id) : 'N/A'}
                       </td>
                       <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                         {donation.donorId ? String(donation.donorId) : 'N/A'}
@@ -195,7 +174,7 @@ const AllDonations = () => {
                         <StatusBadge status={donation.status} />
                       </td>
                       <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                        {formatDate(donation.donatedAt)}
+                        {formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}
                       </td>
                       <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
                         {donation.ngoRequestId ? String(donation.ngoRequestId) : 'N/A'}
@@ -210,14 +189,14 @@ const AllDonations = () => {
           {/* ── Mobile cards ── */}
           <div className="mobile-only-cards" style={{ padding: '0.5rem' }}>
             {filteredDonations.map((donation) => (
-              <div key={donation.id || Math.random()} className="admin-donation-card">
+              <div key={donation.id || donation._id || Math.random()} className="admin-donation-card">
                 <div className="admin-card-header">
                   <div className="admin-card-title">{donation.itemName || 'N/A'}</div>
                   <StatusBadge status={donation.status} />
                 </div>
                 <div className="admin-card-meta">
                   <span>Qty: <strong style={{ color: 'var(--accent-ocean)' }}>{donation.quantity ?? 0}</strong></span>
-                  <span>{formatDate(donation.donatedAt)}</span>
+                  <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
                 </div>
                 <div className="admin-card-meta" style={{ marginTop: '2px' }}>
                   <span className="admin-card-id">Donor: {donation.donorId ? String(donation.donorId).slice(0, 12) + '…' : 'N/A'}</span>

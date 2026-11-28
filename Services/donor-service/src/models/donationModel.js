@@ -84,11 +84,28 @@ const donationSchema = new mongoose.Schema(
   {
     collection: 'Donations',
     timestamps: false,
+    toJSON: {
+      transform: (_doc, ret) => {
+        if (!ret.donatedAt && ret._id && typeof ret._id.getTimestamp === 'function') {
+          ret.donatedAt = ret._id.getTimestamp().getTime();
+        }
+        return ret;
+      },
+    },
+    toObject: {
+      transform: (_doc, ret) => {
+        if (!ret.donatedAt && ret._id && typeof ret._id.getTimestamp === 'function') {
+          ret.donatedAt = ret._id.getTimestamp().getTime();
+        }
+        return ret;
+      },
+    },
   }
 );
 
-donationSchema.index({ donorId: 1, donatedAt: -1 });
-donationSchema.index({ ngoRequestId: 1, status: 1 });
+donationSchema.index({ donorId: 1, donatedAt: -1, _id: -1 });
+donationSchema.index({ ngoRequestId: 1, status: 1, donatedAt: -1 });
+donationSchema.index({ donatedAt: -1, _id: -1 });
 
 const Donation = mongoose.model('Donation', donationSchema);
 

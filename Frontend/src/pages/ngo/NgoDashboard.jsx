@@ -5,6 +5,7 @@ import { getHeatmap, getMyRequests, getAvailableDonations } from '../../api/ngoA
 import HeatmapView from '../../components/HeatmapView';
 import StatsCard from '../../components/StatsCard';
 import StatusBadge from '../../components/StatusBadge';
+import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
 import { 
   MdBusinessCenter, 
@@ -12,7 +13,8 @@ import {
   MdCheckCircle, 
   MdLocalShipping, 
   MdAddCircle, 
-  MdMap 
+  MdMap,
+  MdAccessTime
 } from 'react-icons/md';
 
 const NgoDashboard = () => {
@@ -45,8 +47,8 @@ const NgoDashboard = () => {
         ]);
 
         setHeatmapData(Array.isArray(heatmapRes) ? heatmapRes : []);
-        setMyRequests(Array.isArray(requestsRes) ? requestsRes : []);
-        setAvailableDonations(Array.isArray(donationsRes) ? donationsRes : []);
+        setMyRequests(sortByNewest(Array.isArray(requestsRes) ? requestsRes : [], ['createdAt', 'updatedAt', 'date']));
+        setAvailableDonations(sortByNewest(Array.isArray(donationsRes) ? donationsRes : [], ['donatedAt', 'createdAt', 'date']));
       } catch (error) {
         console.error('Dashboard data load error:', error);
         toast.error('Failed to load dashboard data');
@@ -184,9 +186,14 @@ const NgoDashboard = () => {
                     <StatusBadge status={req.status} />
                   </div>
 
-                  <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '1rem', lineClamp: 2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '0.75rem', lineClamp: 2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {req.description}
                   </p>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
+                    <MdAccessTime style={{ color: 'var(--accent-ocean)' }} />
+                    <span>Requested: {formatRecordDateTime(req, ['createdAt', 'updatedAt', 'date'])}</span>
+                  </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8125rem', color: 'var(--text-muted)', marginBottom: '0.375rem' }}>
                     <span>Resource: <strong style={{ color: 'var(--text-primary)' }}>{req.resourceNeeded}</strong></span>

@@ -121,7 +121,7 @@ class DonorService {
    * Fetch donations for the logged-in donor
    */
   async getMyDonations(donorId) {
-    return Donation.find({ donorId }).sort({ donatedAt: -1 });
+    return Donation.find({ donorId }).sort({ donatedAt: -1, _id: -1 });
   }
 
   /**
@@ -143,7 +143,7 @@ class DonorService {
       query.status = status;
     }
 
-    return Donation.find(query).sort({ donatedAt: -1 });
+    return Donation.find(query).sort({ donatedAt: -1, _id: -1 });
   }
 
   /**
@@ -185,10 +185,10 @@ class DonorService {
   }
 
   /**
-   * Inter-Service: Get all donations (for Admin overview)
+   * Inter-Service: Get all donations (for Admin overview, newest first)
    */
   async getAllDonations() {
-    return Donation.find();
+    return Donation.find().sort({ donatedAt: -1, _id: -1 });
   }
 }
 

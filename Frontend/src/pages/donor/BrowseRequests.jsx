@@ -9,6 +9,7 @@ import {
   MdLocationOn, MdEmail, MdPhone, MdCelebration, MdDoneAll, MdInfo, MdWarning, MdMap
 } from 'react-icons/md';
 import { useLanguage } from '../../context/LanguageContext';
+import { formatDateTime, formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
 
 const PAGE_SIZE = 9;
 
@@ -60,7 +61,8 @@ const BrowseRequests = () => {
         getRequests().catch(() => []),
         getHeatmap().catch(() => [])
       ]);
-      setRequests(Array.isArray(reqData) ? reqData : reqData?.data || []);
+      const rawRequests = Array.isArray(reqData) ? reqData : reqData?.data || [];
+      setRequests(sortByNewest(rawRequests, ['createdAt', 'updatedAt', 'date']));
       
       const validZones = Array.isArray(heatmapData)
         ? heatmapData.filter(z => Number(z.averageSeverity || z.severityScore || 0) > 2)
@@ -124,6 +126,7 @@ const BrowseRequests = () => {
       setConfirmedDonation({
         itemName: itemName.trim(),
         quantity: parsedQty,
+        donatedAt: res?.donatedAt || res?.createdAt || Date.now(),
         ngoTitle: selectedRequest.title || 'NGO Relief Operation',
         deliveryAddress: selectedRequest.deliveryAddress || res?.ngoDeliveryAddress || 'Designated Regional Relief Hub',
         contactEmail: selectedRequest.contactEmail || res?.ngoContactEmail || selectedRequest.ngoId || 'support@resqflow.org',
@@ -214,10 +217,10 @@ const BrowseRequests = () => {
       return match;
     })
     .sort((a, b) => {
-      if (activeZoneFilter && a.distanceKm !== null && b.distanceKm !== null) {
+      if (activeZoneFilter && a.distanceKm !== null && b.distanceKm !== null && a.distanceKm !== b.distanceKm) {
         return a.distanceKm - b.distanceKm;
       }
-      return 0;
+      return getRecordTimestampMs(b, ['createdAt', 'updatedAt', 'date']) - getRecordTimestampMs(a, ['createdAt', 'updatedAt', 'date']);
     });
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -530,6 +533,11 @@ const BrowseRequests = () => {
                         <span>{req.contactEmail || req.ngoId}</span>
                       </div>
                     )}
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      <MdAccessTime style={{ color: 'var(--accent-ocean)' }} />
+                      <span>Requested: {formatRecordDateTime(req, ['createdAt', 'updatedAt', 'date'])}</span>
+                    </div>
                   </div>
 
                   {/* Progress section */}
@@ -622,6 +630,9 @@ const BrowseRequests = () => {
                   <strong>NGO Email:</strong> {selectedRequest.contactEmail || selectedRequest.ngoId}
                 </div>
               )}
+              <div style={{ fontSize: '0.75rem', color: '#166534', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <MdAccessTime /> <strong>Requested:</strong> {formatRecordDateTime(selectedRequest, ['createdAt', 'updatedAt', 'date'])}
+              </div>
             </div>
 
             <form onSubmit={handleSubmitDonation}>
@@ -712,6 +723,7 @@ const BrowseRequests = () => {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', color: '#166534' }}>
                 <div><strong>Target Initiative:</strong> {confirmedDonation.ngoTitle}</div>
+                <div><strong>Donated At:</strong> {formatDateTime(confirmedDonation.donatedAt)}</div>
                 <div><strong>NGO Email:</strong> <a href={`mailto:${confirmedDonation.contactEmail}`} style={{ color: '#0284c7', fontWeight: 600 }}>{confirmedDonation.contactEmail}</a></div>
                 {confirmedDonation.contactPhone && (
                   <div><strong>NGO Phone:</strong> {confirmedDonation.contactPhone}</div>

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { MdBusinessCenter, MdRefresh, MdLocationOn } from 'react-icons/md';
+import { MdBusinessCenter, MdRefresh, MdLocationOn, MdAccessTime } from 'react-icons/md';
 import { getNgoRequests } from '../../api/adminApi';
 import StatusBadge from '../../components/StatusBadge';
+import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 
 const NgoRequests = () => {
   const [requests, setRequests] = useState([]);
@@ -12,7 +13,7 @@ const NgoRequests = () => {
     setLoading(true);
     try {
       const data = await getNgoRequests();
-      setRequests(Array.isArray(data) ? data : []);
+      setRequests(sortByNewest(Array.isArray(data) ? data : [], ['createdAt', 'updatedAt', 'date']));
     } catch (error) {
       console.error('Error fetching NGO requests:', error);
       toast.error('Failed to fetch NGO requests');
@@ -84,6 +85,7 @@ const NgoRequests = () => {
                     <th>Quantity Received</th>
                     <th>Progress</th>
                     <th>Status</th>
+                    <th>Created At</th>
                     <th>Location</th>
                   </tr>
                 </thead>
@@ -92,11 +94,12 @@ const NgoRequests = () => {
                     const needed = Number(request.quantityNeeded) || 0;
                     const received = Number(request.quantityReceived) || 0;
                     const percentage = needed > 0 ? Math.min(Math.round((received / needed) * 100), 100) : 0;
+                    const requestId = request.id || request._id;
 
                     return (
-                      <tr key={request.id || Math.random()}>
+                      <tr key={requestId || Math.random()}>
                         <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                          {request.id ? String(request.id) : 'N/A'}
+                          {requestId ? String(requestId) : 'N/A'}
                         </td>
                         <td style={{ fontWeight: 600, color: 'var(--text-primary)', minWidth: '140px', maxWidth: '220px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
                           {request.title || 'Untitled Request'}
@@ -132,6 +135,9 @@ const NgoRequests = () => {
                         <td>
                           <StatusBadge status={request.status} />
                         </td>
+                        <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap', fontSize: '0.85rem' }}>
+                          {formatRecordDateTime(request, ['createdAt', 'updatedAt', 'date'])}
+                        </td>
                         <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
                             <MdLocationOn style={{ color: 'var(--accent-cyan)' }} />
@@ -152,9 +158,10 @@ const NgoRequests = () => {
               const needed = Number(request.quantityNeeded) || 0;
               const received = Number(request.quantityReceived) || 0;
               const percentage = needed > 0 ? Math.min(Math.round((received / needed) * 100), 100) : 0;
+              const requestId = request.id || request._id;
 
               return (
-                <div key={request.id || Math.random()} className="admin-ngo-req-card">
+                <div key={requestId || Math.random()} className="admin-ngo-req-card">
                   <div className="admin-card-header">
                     <div className="admin-card-title">{request.title || 'Untitled Request'}</div>
                     <StatusBadge status={request.status} />
@@ -168,8 +175,12 @@ const NgoRequests = () => {
                       <MdLocationOn style={{ color: 'var(--accent-cyan)' }} />
                       {formatLocation(request.location)}
                     </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <MdAccessTime style={{ color: 'var(--accent-ocean)' }} />
+                      {formatRecordDateTime(request, ['createdAt', 'updatedAt', 'date'])}
+                    </span>
                     <span className="admin-card-id">
-                      ID: {request.id ? String(request.id).slice(0, 8) : 'N/A'}
+                      ID: {requestId ? String(requestId).slice(0, 8) : 'N/A'}
                     </span>
                   </div>
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getAvailableDonations, acceptDonation, deliverDonation } from '../../api/ngoApi';
 import StatusBadge from '../../components/StatusBadge';
+import { formatDateTime, formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
 import { 
   MdLocalShipping, 
@@ -12,7 +13,8 @@ import {
   MdDownload,
   MdVpnKey,
   MdClose,
-  MdInfo
+  MdInfo,
+  MdAccessTime
 } from 'react-icons/md';
 
 const ManageDonations = () => {
@@ -33,7 +35,7 @@ const ManageDonations = () => {
     setLoading(true);
     try {
       const data = await getAvailableDonations();
-      setDonations(Array.isArray(data) ? data : []);
+      setDonations(sortByNewest(Array.isArray(data) ? data : [], ['donatedAt', 'createdAt', 'date']));
     } catch (error) {
       console.error('Error fetching available donations:', error);
       toast.error('Failed to load donations');
@@ -97,13 +99,15 @@ const ManageDonations = () => {
       toast.error('No donations available to export.');
       return;
     }
-    const headers = ['Donation ID', 'Item Name', 'Quantity', 'Donor ID', 'Status', 'Carrier', 'Tracking Number'];
+    const headers = ['Donation ID', 'Item Name', 'Quantity', 'Donor ID', 'Status', 'Donated At', 'Delivered At', 'Carrier', 'Tracking Number'];
     const rows = filteredDonations.map(d => [
       `"${d.id || d._id || ''}"`,
       `"${(d.itemName || '').replace(/"/g, '""')}"`,
       d.quantity || 0,
       `"${d.donorId || 'Anonymous'}"`,
       `"${d.status || 'PENDING'}"`,
+      `"${formatRecordDateTime(d, ['donatedAt', 'createdAt', 'date'])}"`,
+      `"${d.deliveredAt ? formatDateTime(d.deliveredAt) : ''}"`,
       `"${(d.carrier || '').replace(/"/g, '""')}"`,
       `"${(d.trackingNumber || '').replace(/"/g, '""')}"`
     ]);
@@ -220,6 +224,7 @@ const ManageDonations = () => {
                     <th>Quantity</th>
                     <th>Donor ID</th>
                     <th>Status</th>
+                    <th>Donated At</th>
                     <th>Shipment / Tracking</th>
                     <th style={{ textAlign: 'right' }}>Actions</th>
                   </tr>
@@ -250,6 +255,9 @@ const ManageDonations = () => {
                         </td>
                         <td>
                           <StatusBadge status={donation.status} />
+                        </td>
+                        <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                          {formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}
                         </td>
                         <td>
                           {donation.carrier || donation.trackingNumber ? (
@@ -323,6 +331,10 @@ const ManageDonations = () => {
                   <div className="admin-card-meta">
                     <span>Qty: <strong style={{ color: 'var(--accent-cyan)' }}>{donation.quantity}</strong></span>
                     <span className="admin-card-id">Donor: {donation.donorId ? String(donation.donorId).slice(0, 10) + '…' : 'Anonymous'}</span>
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <MdAccessTime size={13} style={{ color: 'var(--accent-ocean)' }} />
+                    <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
                   </div>
 
                   {donation.carrier || donation.trackingNumber ? (
@@ -415,6 +427,16 @@ const ManageDonations = () => {
                 <span style={{ color: 'var(--text-muted)' }}>Donor:</span>
                 <strong>{verifyModalDonation.donorId || 'Anonymous'}</strong>
               </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Donated At:</span>
+                <strong>{formatRecordDateTime(verifyModalDonation, ['donatedAt', 'createdAt', 'date'])}</strong>
+              </div>
+              {verifyModalDonation.dispatchedAt && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Dispatched At:</span>
+                  <strong>{formatDateTime(verifyModalDonation.dispatchedAt)}</strong>
+                </div>
+              )}
               {verifyModalDonation.carrier && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Carrier / Method:</span>

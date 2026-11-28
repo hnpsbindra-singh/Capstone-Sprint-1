@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getMyRequests } from '../../api/ngoApi';
 import StatusBadge from '../../components/StatusBadge';
+import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
-import { MdInventory, MdAddCircle, MdRefresh, MdLocationOn, MdEmail } from 'react-icons/md';
+import { MdInventory, MdAddCircle, MdRefresh, MdLocationOn, MdEmail, MdAccessTime } from 'react-icons/md';
 
 const MyRequests = () => {
   const navigate = useNavigate();
@@ -17,7 +18,7 @@ const MyRequests = () => {
     setLoading(true);
     try {
       const data = await getMyRequests();
-      setRequests(Array.isArray(data) ? data : []);
+      setRequests(sortByNewest(Array.isArray(data) ? data : [], ['createdAt', 'updatedAt', 'date']));
     } catch (error) {
       console.error('Error loading my requests:', error);
       toast.error('Failed to load your resource requests');
@@ -129,11 +130,16 @@ const MyRequests = () => {
                   )}
 
                   {req.contactEmail && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
                       <MdEmail style={{ color: 'var(--accent-ocean)' }} />
                       <span>{req.contactEmail}</span>
                     </div>
                   )}
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
+                    <MdAccessTime style={{ color: 'var(--accent-ocean)' }} />
+                    <span>Requested: {formatRecordDateTime(req, ['createdAt', 'updatedAt', 'date'])}</span>
+                  </div>
                 </div>
 
                 {/* Progress Bar & Quantity Text */}

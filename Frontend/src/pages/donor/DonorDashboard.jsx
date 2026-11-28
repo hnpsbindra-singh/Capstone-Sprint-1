@@ -5,6 +5,7 @@ import { getHeatmap, getMyDonations } from '../../api/donorApi';
 import HeatmapView from '../../components/HeatmapView';
 import StatsCard from '../../components/StatsCard';
 import StatusBadge from '../../components/StatusBadge';
+import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
 import { MdVolunteerActivism, MdInventory, MdLocalShipping, MdMap } from 'react-icons/md';
 
@@ -37,7 +38,8 @@ const DonorDashboard = () => {
         ]);
 
         setHeatmapData(Array.isArray(heatmapRes) ? heatmapRes : heatmapRes?.data || []);
-        setMyDonations(Array.isArray(donationsRes) ? donationsRes : donationsRes?.data || []);
+        const rawDonations = Array.isArray(donationsRes) ? donationsRes : donationsRes?.data || [];
+        setMyDonations(sortByNewest(rawDonations, ['donatedAt', 'createdAt', 'date']));
       } catch (error) {
         console.error('Failed to load donor dashboard data:', error);
         toast.error('Failed to load dashboard data');
@@ -67,21 +69,6 @@ const DonorDashboard = () => {
   }).length;
 
   const recentDonations = myDonations.slice(0, 5);
-
-  const formatDate = (dateString) => {
-    if (!dateString) return 'N/A';
-    try {
-      const d = new Date(dateString);
-      if (isNaN(d.getTime())) return String(dateString);
-      return d.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-      });
-    } catch {
-      return String(dateString);
-    }
-  };
 
   return (
     <div className="page-container animate-fade-in-up">
@@ -246,9 +233,7 @@ const DonorDashboard = () => {
                         </div>
                         <div style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', wordBreak: 'break-word' }}>
                           Quantity: <span style={{ color: 'var(--accent-ocean)', fontWeight: 700 }}>{donation.quantity}</span>
-                          {(donation.createdAt || donation.donatedAt || donation.date) && (
-                            <span> &bull; {formatDate(donation.createdAt || donation.donatedAt || donation.date)}</span>
-                          )}
+                          <span> &bull; {formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
                         </div>
                       </div>
                     </div>
