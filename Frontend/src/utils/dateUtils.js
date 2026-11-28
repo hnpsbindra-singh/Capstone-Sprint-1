@@ -103,3 +103,48 @@ export const formatRecordDateTime = (record, keys = DEFAULT_DATE_KEYS) => {
 
   return formatDateTime(null, record._id || record.id);
 };
+
+export const splitRecordDateTime = (record, keys = DEFAULT_DATE_KEYS) => {
+  let raw = null;
+  if (record && typeof record === 'object') {
+    for (const key of keys) {
+      if (record[key] !== null && record[key] !== undefined && record[key] !== '') {
+        raw = record[key];
+        break;
+      }
+    }
+  }
+
+  const fallbackId = record?._id || record?.id || null;
+
+  if (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) {
+    const ms = extractTimestampMs(raw);
+    if (ms !== null) {
+      const dateStr = new Date(ms).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      });
+      return { date: dateStr, time: '', full: dateStr };
+    }
+  }
+
+  const ms = extractTimestampMs(raw) ?? getObjectIdTimestampMs(fallbackId);
+  if (ms === null) {
+    const fallback = raw ? String(raw) : 'N/A';
+    return { date: fallback, time: '', full: fallback };
+  }
+
+  const d = new Date(ms);
+  const date = d.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+  const time = d.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  return { date, time, full: `${date}, ${time}` };
+};
+

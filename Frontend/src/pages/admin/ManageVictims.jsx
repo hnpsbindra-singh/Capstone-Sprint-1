@@ -25,6 +25,7 @@ import {
 import { getAllUsers, setUserBlockStatus, createAdmin, setNgoApprovalStatus } from '../../api/adminApi';
 import { useAuth } from '../../context/AuthContext';
 import ConfirmModal from '../../components/ConfirmModal';
+import DataTable from '../../components/DataTable';
 
 const ROLE_BADGES = {
   VICTIM: { label: 'VICTIM', color: '#dc2626', bg: 'rgba(220, 38, 38, 0.12)', border: 'rgba(220, 38, 38, 0.3)', icon: MdPeople },
@@ -446,361 +447,140 @@ const ManageVictims = () => {
           <div className="spinner" style={{ margin: '0 auto 1rem' }}></div>
           <p style={{ color: 'var(--text-secondary)' }}>Loading user accounts...</p>
         </div>
-      ) : filteredUsers.length === 0 ? (
-        <div className="glass-card empty-state">
-          <MdWarning className="empty-state-icon" />
-          <p className="empty-state-text">
-            {roleFilteredUsers.length === 0 ? `No registered ${roleFilter === 'ALL' ? 'users' : roleFilter.toLowerCase() + 's'} found.` : 'No accounts matching your search filter.'}
-          </p>
-        </div>
       ) : (
-        <div className="glass-card" style={{ padding: 0 }}>
-          {/* ── Desktop table ── */}
-          <div className="desktop-only-table">
-            <div className="table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>User Details</th>
-                    <th>Email / Username</th>
-                    <th>Role</th>
-                    <th>Verification</th>
-                    <th>Account Status</th>
-                    <th style={{ textAlign: 'center' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredUsers.map((targetUser) => {
-                    const blocked = isUserBlocked(targetUser);
-                    const isCurrentUser = isSelf(targetUser);
-                    const roleConfig = ROLE_BADGES[(targetUser.role || 'VICTIM').toUpperCase()] || ROLE_BADGES.VICTIM;
-                    const RoleIcon = roleConfig.icon;
-
-                    return (
-                      <tr key={targetUser._id || targetUser.id || targetUser.username}>
-                        <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <div
-                              style={{
-                                width: '34px',
-                                height: '34px',
-                                borderRadius: '50%',
-                                backgroundColor: blocked ? '#fee2e2' : roleConfig.bg,
-                                color: blocked ? '#dc2626' : roleConfig.color,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontWeight: 800,
-                                fontSize: '0.8125rem',
-                                flexShrink: 0
-                              }}
-                            >
-                              {(targetUser.name || 'U').charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                <span>{targetUser.name || 'Unnamed User'}</span>
-                                {isCurrentUser && (
-                                  <span style={{ fontSize: '0.65rem', background: '#f1f5f9', color: '#64748b', padding: '1px 6px', borderRadius: '4px', fontWeight: 700 }}>
-                                    YOU
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                          {targetUser.username}
-                        </td>
-                        <td>
-                          <span
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '4px',
-                              padding: '3px 9px',
-                              borderRadius: '12px',
-                              fontSize: '0.72rem',
-                              fontWeight: 800,
-                              backgroundColor: roleConfig.bg,
-                              color: roleConfig.color,
-                              border: `1px solid ${roleConfig.border}`
-                            }}
-                          >
-                            <RoleIcon size={13} /> {roleConfig.label}
-                          </span>
-                        </td>
-                        <td>
-                          {targetUser.Isverified ? (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 8px',
-                                borderRadius: '12px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                                color: '#10b981',
-                                border: '1px solid rgba(16, 185, 129, 0.3)'
-                              }}
-                            >
-                              <MdVerifiedUser size={14} /> Verified
-                            </span>
-                          ) : (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '3px 8px',
-                                borderRadius: '12px',
-                                fontSize: '0.75rem',
-                                fontWeight: 700,
-                                backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                                color: '#d97706',
-                                border: '1px solid rgba(245, 158, 11, 0.3)'
-                              }}
-                            >
-                              Pending OTP
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                            {targetUser.role === 'NGO' && (
-                              targetUser.isApproved === false ? (
-                                <span
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '3px 8px',
-                                    borderRadius: '12px',
-                                    fontSize: '0.7rem',
-                                    fontWeight: 800,
-                                    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-                                    color: '#d97706',
-                                    border: '1px solid rgba(245, 158, 11, 0.35)'
-                                  }}
-                                >
-                                  <MdHourglassEmpty size={12} /> Pending Approval
-                                </span>
-                              ) : (
-                                <span
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    padding: '3px 8px',
-                                    borderRadius: '12px',
-                                    fontSize: '0.7rem',
-                                    fontWeight: 800,
-                                    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                                    color: '#10b981',
-                                    border: '1px solid rgba(16, 185, 129, 0.3)'
-                                  }}
-                                >
-                                  <MdVerified size={12} /> Approved NGO
-                                </span>
-                              )
-                            )}
-
-                            {blocked ? (
-                              <span
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  padding: '4px 10px',
-                                  borderRadius: '20px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 800,
-                                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                                  color: '#ef4444',
-                                  border: '1px solid rgba(239, 68, 68, 0.3)'
-                                }}
-                              >
-                                <MdBlock size={14} /> Blocked / Suspended
-                              </span>
-                            ) : (
-                              <span
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  padding: '4px 10px',
-                                  borderRadius: '20px',
-                                  fontSize: '0.75rem',
-                                  fontWeight: 800,
-                                  backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                                  color: '#10b981',
-                                  border: '1px solid rgba(16, 185, 129, 0.3)'
-                                }}
-                              >
-                                <MdCheckCircle size={14} /> Active Access
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                            {targetUser.role === 'NGO' && (
-                              targetUser.isApproved === false ? (
-                                <button
-                                  className="btn btn-sm"
-                                  style={{
-                                    backgroundColor: '#10b981',
-                                    borderColor: '#10b981',
-                                    color: '#ffffff',
-                                    padding: '5px 12px',
-                                    borderRadius: '6px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    fontWeight: 700,
-                                    fontSize: '0.75rem',
-                                    cursor: 'pointer',
-                                    boxShadow: '0 1px 3px rgba(16, 185, 129, 0.25)'
-                                  }}
-                                  onClick={() => handleToggleNgoApprovalClick(targetUser)}
-                                >
-                                  <MdCheck size={14} /> Approve NGO
-                                </button>
-                              ) : (
-                                <button
-                                  className="btn btn-sm"
-                                  style={{
-                                    backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                                    borderColor: 'rgba(245, 158, 11, 0.3)',
-                                    color: '#d97706',
-                                    padding: '5px 10px',
-                                    borderRadius: '6px',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '4px',
-                                    fontWeight: 700,
-                                    fontSize: '0.75rem',
-                                    cursor: 'pointer'
-                                  }}
-                                  onClick={() => handleToggleNgoApprovalClick(targetUser)}
-                                >
-                                  <MdClose size={13} /> Revoke
-                                </button>
-                              )
-                            )}
-
-                            <button
-                              className="btn btn-sm"
-                              disabled={isCurrentUser}
-                              title={isCurrentUser ? "You cannot block your own active account" : ""}
-                              style={{
-                                backgroundColor: isCurrentUser
-                                  ? '#f1f5f9'
-                                  : blocked
-                                  ? 'rgba(16, 185, 129, 0.1)'
-                                  : 'rgba(239, 68, 68, 0.1)',
-                                color: isCurrentUser
-                                  ? '#94a3b8'
-                                  : blocked
-                                  ? '#10b981'
-                                  : '#ef4444',
-                                border: isCurrentUser
-                                  ? '1px solid #e2e8f0'
-                                  : blocked
-                                  ? '1px solid rgba(16, 185, 129, 0.3)'
-                                  : '1px solid rgba(239, 68, 68, 0.3)',
-                                padding: '5px 12px',
-                                borderRadius: '6px',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '6px',
-                                fontWeight: 700,
-                                fontSize: '0.75rem',
-                                cursor: isCurrentUser ? 'not-allowed' : 'pointer',
-                                transition: 'all 0.2s ease',
-                                opacity: isCurrentUser ? 0.6 : 1
-                              }}
-                              onClick={() => handleToggleBlockClick(targetUser)}
-                            >
-                              {isCurrentUser ? (
-                                'Current Account'
-                              ) : blocked ? (
-                                <>
-                                  <MdCheckCircle size={15} /> Unblock
-                                </>
-                              ) : (
-                                <>
-                                  <MdPersonOff size={15} /> Block
-                                </>
-                              )}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* ── Mobile cards ── */}
-          <div className="mobile-only-cards" style={{ padding: '0.5rem' }}>
-            {filteredUsers.map((targetUser) => {
-              const blocked = isUserBlocked(targetUser);
-              const isCurrentUser = isSelf(targetUser);
-              const roleConfig = ROLE_BADGES[(targetUser.role || 'VICTIM').toUpperCase()] || ROLE_BADGES.VICTIM;
-              const RoleIcon = roleConfig.icon;
-
-              return (
-                <div key={targetUser._id || targetUser.id || targetUser.username} className="admin-victim-card">
-                  <div className="admin-card-header">
-                    <div className="victim-card-name-row">
-                      <div
-                        className="victim-avatar"
-                        style={{
-                          backgroundColor: blocked ? '#fee2e2' : roleConfig.bg,
-                          color: blocked ? '#dc2626' : roleConfig.color
-                        }}
-                      >
-                        {(targetUser.name || 'U').charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="admin-card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span>{targetUser.name || 'Unnamed User'}</span>
-                          {isCurrentUser && (
-                            <span style={{ fontSize: '0.65rem', background: '#f1f5f9', color: '#64748b', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
-                              YOU
-                            </span>
-                          )}
-                        </div>
-                        <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          {targetUser.username}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="admin-card-meta" style={{ marginTop: '0.5rem', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                    <span
+        <DataTable
+          columns={[
+            {
+              key: 'name',
+              label: 'User',
+              sortable: true,
+              sortValue: (u) => u.name || '',
+              minWidth: '230px',
+              render: (targetUser) => {
+                const blocked = isUserBlocked(targetUser);
+                const isCurrentUser = isSelf(targetUser);
+                const roleConfig = ROLE_BADGES[(targetUser.role || 'VICTIM').toUpperCase()] || ROLE_BADGES.VICTIM;
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                    <div
                       style={{
-                        display: 'inline-flex',
+                        width: '34px',
+                        height: '34px',
+                        borderRadius: '50%',
+                        backgroundColor: blocked ? '#fee2e2' : roleConfig.bg,
+                        color: blocked ? '#dc2626' : roleConfig.color,
+                        display: 'flex',
                         alignItems: 'center',
-                        gap: '4px',
-                        padding: '2px 8px',
-                        borderRadius: '12px',
-                        fontSize: '0.7rem',
+                        justifyContent: 'center',
                         fontWeight: 800,
-                        backgroundColor: roleConfig.bg,
-                        color: roleConfig.color,
-                        border: `1px solid ${roleConfig.border}`
+                        fontSize: '0.8125rem',
+                        flexShrink: 0,
                       }}
                     >
-                      <RoleIcon size={12} /> {roleConfig.label}
-                    </span>
-
+                      {(targetUser.name || 'U').charAt(0).toUpperCase()}
+                    </div>
+                    <div className="dt-cell-stack">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span className="dt-cell-primary">{targetUser.name || 'Unnamed User'}</span>
+                        {isCurrentUser && (
+                          <span style={{ fontSize: '0.65rem', background: '#f1f5f9', color: '#475569', padding: '1px 6px', borderRadius: '4px', fontWeight: 700, border: '1px solid #e2e8f0' }}>
+                            YOU
+                          </span>
+                        )}
+                      </div>
+                      <span className="dt-cell-secondary" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.74rem' }}>
+                        {targetUser.username}
+                      </span>
+                    </div>
+                  </div>
+                );
+              },
+            },
+            {
+              key: 'role',
+              label: 'Role',
+              sortable: true,
+              sortValue: (u) => u.role || '',
+              width: '120px',
+              render: (targetUser) => {
+                const roleConfig = ROLE_BADGES[(targetUser.role || 'VICTIM').toUpperCase()] || ROLE_BADGES.VICTIM;
+                const RoleIcon = roleConfig.icon;
+                return (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '3px 9px',
+                      borderRadius: '9999px',
+                      fontSize: '0.72rem',
+                      fontWeight: 700,
+                      backgroundColor: roleConfig.bg,
+                      color: roleConfig.color,
+                      border: `1px solid ${roleConfig.border}`,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <RoleIcon size={13} /> {roleConfig.label}
+                  </span>
+                );
+              },
+            },
+            {
+              key: 'Isverified',
+              label: 'Verification',
+              sortable: true,
+              sortValue: (u) => (u.Isverified ? 1 : 0),
+              width: '135px',
+              render: (targetUser) =>
+                targetUser.Isverified ? (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '3px 9px',
+                      borderRadius: '9999px',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      backgroundColor: '#ecfdf5',
+                      color: '#059669',
+                      border: '1px solid #a7f3d0',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <MdVerifiedUser size={13} /> Verified
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '3px 9px',
+                      borderRadius: '9999px',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      backgroundColor: '#fffbeb',
+                      color: '#b45309',
+                      border: '1px solid #fde68a',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Pending OTP
+                  </span>
+                ),
+            },
+            {
+              key: 'status',
+              label: 'Account Status',
+              sortable: true,
+              sortValue: (u) => (isUserBlocked(u) ? 'BLOCKED' : 'ACTIVE'),
+              width: '175px',
+              render: (targetUser) => {
+                const blocked = isUserBlocked(targetUser);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
                     {targetUser.role === 'NGO' && (
                       targetUser.isApproved === false ? (
                         <span
@@ -809,15 +589,15 @@ const ManageVictims = () => {
                             alignItems: 'center',
                             gap: '4px',
                             padding: '2px 8px',
-                            borderRadius: '12px',
+                            borderRadius: '9999px',
                             fontSize: '0.7rem',
-                            fontWeight: 800,
-                            backgroundColor: 'rgba(245, 158, 11, 0.15)',
-                            color: '#d97706',
-                            border: '1px solid rgba(245, 158, 11, 0.35)'
+                            fontWeight: 700,
+                            backgroundColor: '#fffbeb',
+                            color: '#b45309',
+                            border: '1px solid #fde68a',
                           }}
                         >
-                          <MdHourglassEmpty size={11} /> Pending Approval
+                          <MdHourglassEmpty size={12} /> Pending Approval
                         </span>
                       ) : (
                         <span
@@ -826,71 +606,34 @@ const ManageVictims = () => {
                             alignItems: 'center',
                             gap: '4px',
                             padding: '2px 8px',
-                            borderRadius: '12px',
+                            borderRadius: '9999px',
                             fontSize: '0.7rem',
-                            fontWeight: 800,
-                            backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                            color: '#10b981',
-                            border: '1px solid rgba(16, 185, 129, 0.3)'
+                            fontWeight: 700,
+                            backgroundColor: '#ecfdf5',
+                            color: '#059669',
+                            border: '1px solid #a7f3d0',
                           }}
                         >
-                          <MdVerified size={11} /> Approved
+                          <MdVerified size={12} /> Approved NGO
                         </span>
                       )
                     )}
-
-                    {targetUser.Isverified ? (
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          padding: '2px 8px',
-                          borderRadius: '12px',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                          color: '#10b981',
-                          border: '1px solid rgba(16, 185, 129, 0.3)'
-                        }}
-                      >
-                        <MdVerifiedUser size={12} /> Verified
-                      </span>
-                    ) : (
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          padding: '2px 8px',
-                          borderRadius: '12px',
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                          color: '#d97706',
-                          border: '1px solid rgba(245, 158, 11, 0.3)'
-                        }}
-                      >
-                        Pending OTP
-                      </span>
-                    )}
-
                     {blocked ? (
                       <span
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '4px',
-                          padding: '2px 8px',
-                          borderRadius: '12px',
-                          fontSize: '0.7rem',
-                          fontWeight: 800,
-                          backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                          color: '#ef4444',
-                          border: '1px solid rgba(239, 68, 68, 0.3)'
+                          padding: '3px 9px',
+                          borderRadius: '9999px',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          backgroundColor: '#fef2f2',
+                          color: '#dc2626',
+                          border: '1px solid #fecaca',
                         }}
                       >
-                        <MdBlock size={12} /> Blocked
+                        <MdBlock size={13} /> Blocked
                       </span>
                     ) : (
                       <span
@@ -898,120 +641,187 @@ const ManageVictims = () => {
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '4px',
-                          padding: '2px 8px',
-                          borderRadius: '12px',
-                          fontSize: '0.7rem',
-                          fontWeight: 800,
-                          backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                          color: '#10b981',
-                          border: '1px solid rgba(16, 185, 129, 0.3)'
+                          padding: '3px 9px',
+                          borderRadius: '9999px',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          backgroundColor: '#ecfdf5',
+                          color: '#059669',
+                          border: '1px solid #a7f3d0',
                         }}
                       >
-                        <MdCheckCircle size={12} /> Active
+                        <MdCheckCircle size={13} /> Active Access
                       </span>
                     )}
                   </div>
-
-                  <div className="admin-card-footer" style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                );
+              },
+            },
+            {
+              key: 'actions',
+              label: 'Actions',
+              align: 'right',
+              width: '210px',
+              render: (targetUser) => {
+                const blocked = isUserBlocked(targetUser);
+                const isCurrentUser = isSelf(targetUser);
+                return (
+                  <div className="dt-action-group">
                     {targetUser.role === 'NGO' && (
                       targetUser.isApproved === false ? (
                         <button
-                          className="btn btn-sm"
-                          style={{
-                            width: '100%',
-                            justifyContent: 'center',
-                            backgroundColor: '#10b981',
-                            borderColor: '#10b981',
-                            color: '#ffffff',
-                            padding: '8px 12px',
-                            borderRadius: '6px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontWeight: 700,
-                            fontSize: '0.8rem',
-                            cursor: 'pointer'
-                          }}
+                          type="button"
+                          className="dt-action-btn dt-action-success"
                           onClick={() => handleToggleNgoApprovalClick(targetUser)}
                         >
-                          <MdCheck size={16} /> Approve NGO Account
+                          <MdCheck size={14} /> Approve
                         </button>
                       ) : (
                         <button
-                          className="btn btn-sm"
-                          style={{
-                            width: '100%',
-                            justifyContent: 'center',
-                            backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                            borderColor: 'rgba(245, 158, 11, 0.3)',
-                            color: '#d97706',
-                            padding: '6px 12px',
-                            borderRadius: '6px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontWeight: 700,
-                            fontSize: '0.75rem',
-                            cursor: 'pointer'
-                          }}
+                          type="button"
+                          className="dt-action-btn dt-action-amber"
                           onClick={() => handleToggleNgoApprovalClick(targetUser)}
                         >
-                          <MdClose size={14} /> Revoke NGO Approval
+                          <MdClose size={13} /> Revoke
                         </button>
                       )
                     )}
 
                     <button
-                      className="btn btn-sm"
+                      type="button"
+                      className={`dt-action-btn ${isCurrentUser ? '' : blocked ? 'dt-action-success' : 'dt-action-danger'}`}
                       disabled={isCurrentUser}
-                      style={{
-                        width: '100%',
-                        justifyContent: 'center',
-                        backgroundColor: isCurrentUser
-                          ? '#f1f5f9'
-                          : blocked
-                          ? 'rgba(16, 185, 129, 0.1)'
-                          : 'rgba(239, 68, 68, 0.1)',
-                        color: isCurrentUser
-                          ? '#94a3b8'
-                          : blocked
-                          ? '#10b981'
-                          : '#ef4444',
-                        border: isCurrentUser
-                          ? '1px solid #e2e8f0'
-                          : blocked
-                          ? '1px solid rgba(16, 185, 129, 0.3)'
-                          : '1px solid rgba(239, 68, 68, 0.3)',
-                        padding: '8px 12px',
-                        borderRadius: '6px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        fontWeight: 700,
-                        fontSize: '0.8rem',
-                        cursor: isCurrentUser ? 'not-allowed' : 'pointer',
-                        opacity: isCurrentUser ? 0.6 : 1
-                      }}
+                      title={isCurrentUser ? 'You cannot block your own active account' : ''}
                       onClick={() => handleToggleBlockClick(targetUser)}
                     >
                       {isCurrentUser ? (
-                        'Current Account (Protected)'
+                        'Current'
                       ) : blocked ? (
                         <>
-                          <MdCheckCircle size={16} /> Unblock Account
+                          <MdCheckCircle size={14} /> Unblock
                         </>
                       ) : (
                         <>
-                          <MdPersonOff size={16} /> Block Account
+                          <MdPersonOff size={14} /> Block
                         </>
                       )}
                     </button>
                   </div>
+                );
+              },
+            },
+          ]}
+          data={filteredUsers}
+          rowKey={(u, idx) => u._id || u.id || u.username || idx}
+          recordLabel="accounts"
+          defaultSortKey="name"
+          defaultSortDir="asc"
+          emptyState={
+            <div className="glass-card empty-state">
+              <MdWarning className="empty-state-icon" />
+              <p className="empty-state-text">
+                {roleFilteredUsers.length === 0
+                  ? `No registered ${roleFilter === 'ALL' ? 'users' : roleFilter.toLowerCase() + 's'} found.`
+                  : 'No accounts matching your search filter.'}
+              </p>
+            </div>
+          }
+          renderMobileCard={(targetUser) => {
+            const blocked = isUserBlocked(targetUser);
+            const isCurrentUser = isSelf(targetUser);
+            const roleConfig = ROLE_BADGES[(targetUser.role || 'VICTIM').toUpperCase()] || ROLE_BADGES.VICTIM;
+            const RoleIcon = roleConfig.icon;
+
+            return (
+              <div key={targetUser._id || targetUser.id || targetUser.username} className="admin-victim-card">
+                <div className="admin-card-header">
+                  <div className="victim-card-name-row">
+                    <div
+                      className="victim-avatar"
+                      style={{
+                        backgroundColor: blocked ? '#fee2e2' : roleConfig.bg,
+                        color: blocked ? '#dc2626' : roleConfig.color,
+                      }}
+                    >
+                      {(targetUser.name || 'U').charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div className="admin-card-title" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <span>{targetUser.name || 'Unnamed User'}</span>
+                        {isCurrentUser && (
+                          <span style={{ fontSize: '0.65rem', background: '#f1f5f9', color: '#64748b', padding: '1px 5px', borderRadius: '4px', fontWeight: 700 }}>
+                            YOU
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        {targetUser.username}
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+
+                <div className="admin-card-meta" style={{ marginTop: '0.5rem', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 800, backgroundColor: roleConfig.bg, color: roleConfig.color, border: `1px solid ${roleConfig.border}` }}>
+                    <RoleIcon size={12} /> {roleConfig.label}
+                  </span>
+                  {targetUser.role === 'NGO' && (
+                    targetUser.isApproved === false ? (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 800, backgroundColor: 'rgba(245, 158, 11, 0.15)', color: '#d97706', border: '1px solid rgba(245, 158, 11, 0.35)' }}>
+                        <MdHourglassEmpty size={11} /> Pending Approval
+                      </span>
+                    ) : (
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 800, backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                        <MdVerified size={11} /> Approved
+                      </span>
+                    )
+                  )}
+                  {targetUser.Isverified ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 700, backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                      <MdVerifiedUser size={12} /> Verified
+                    </span>
+                  ) : (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 700, backgroundColor: 'rgba(245, 158, 11, 0.12)', color: '#d97706', border: '1px solid rgba(245, 158, 11, 0.3)' }}>
+                      Pending OTP
+                    </span>
+                  )}
+                  {blocked ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 800, backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+                      <MdBlock size={12} /> Blocked
+                    </span>
+                  ) : (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '2px 8px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 800, backgroundColor: 'rgba(16, 185, 129, 0.12)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                      <MdCheckCircle size={12} /> Active
+                    </span>
+                  )}
+                </div>
+
+                <div className="admin-card-footer" style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {targetUser.role === 'NGO' && (
+                    targetUser.isApproved === false ? (
+                      <button type="button" className="dt-action-btn dt-action-success" style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }} onClick={() => handleToggleNgoApprovalClick(targetUser)}>
+                        <MdCheck size={16} /> Approve NGO Account
+                      </button>
+                    ) : (
+                      <button type="button" className="dt-action-btn dt-action-amber" style={{ width: '100%', justifyContent: 'center', padding: '7px 12px' }} onClick={() => handleToggleNgoApprovalClick(targetUser)}>
+                        <MdClose size={14} /> Revoke NGO Approval
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    className={`dt-action-btn ${isCurrentUser ? '' : blocked ? 'dt-action-success' : 'dt-action-danger'}`}
+                    style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }}
+                    disabled={isCurrentUser}
+                    onClick={() => handleToggleBlockClick(targetUser)}
+                  >
+                    {isCurrentUser ? 'Current Account (Protected)' : blocked ? <><MdCheckCircle size={16} /> Unblock Account</> : <><MdPersonOff size={16} /> Block Account</>}
+                  </button>
+                </div>
+              </div>
+            );
+          }}
+        />
       )}
 
       {/* Confirmation Modal for Block/Unblock */}

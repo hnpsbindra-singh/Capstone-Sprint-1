@@ -2,16 +2,14 @@ import React, { useState, useEffect, useContext, useCallback } from 'react';
 import { AuthContext } from '../../context/AuthContext';
 import { getMyDonations, dispatchDonation } from '../../api/donorApi';
 import StatusBadge from '../../components/StatusBadge';
-import { formatDateTime, formatRecordDateTime, getRecordTimestampMs } from '../../utils/dateUtils';
+import DataTable, { DateTimeCell } from '../../components/DataTable';
+import { formatDateTime, formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
 import { 
   MdVolunteerActivism, MdInventory, MdSearch, MdDownload, MdRefresh, 
-  MdArrowUpward, MdArrowDownward, MdUnfoldMore, MdAccessTime, 
-  MdLocationOn, MdEmail, MdPhone, MdClose, MdLocalShipping, 
+  MdAccessTime, MdLocationOn, MdEmail, MdPhone, MdClose, MdLocalShipping, 
   MdVpnKey, MdContentCopy, MdCheck 
 } from 'react-icons/md';
-
-const PAGE_SIZE = 8;
 
 const MyDonations = () => {
   const { getUserId } = useContext(AuthContext);
@@ -20,9 +18,6 @@ const MyDonations = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
-  const [sortKey, setSortKey] = useState('createdAt');
-  const [sortDir, setSortDir] = useState('desc');
-  const [page, setPage] = useState(1);
   const [lastFetched, setLastFetched] = useState(null);
   
   // Modals state
@@ -41,9 +36,8 @@ const MyDonations = () => {
     try {
       setLoading(true);
       const data = await getMyDonations();
-      setDonations(Array.isArray(data) ? data : data?.data || []);
+      setDonations(sortByNewest(Array.isArray(data) ? data : data?.data || [], ['donatedAt', 'createdAt', 'date']));
       setLastFetched(new Date());
-      setPage(1);
     } catch (error) {
       console.error('Error fetching my donations:', error);
       toast.error('Failed to load your donations');
@@ -135,17 +129,6 @@ const MyDonations = () => {
     toast.success('Donations CSV exported successfully!');
   };
 
-  const handleSort = (key) => {
-    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    else { setSortKey(key); setSortDir('asc'); }
-    setPage(1);
-  };
-
-  const SortIcon = ({ col }) => {
-    if (sortKey !== col) return <MdUnfoldMore className="th-sort-icon" />;
-    return sortDir === 'asc' ? <MdArrowUpward className="th-sort-icon" /> : <MdArrowDownward className="th-sort-icon" />;
-  };
-
   const filtered = donations.filter(d => {
     const itemMatch = (d.itemName || d.item || '').toLowerCase().includes(searchTerm.toLowerCase());
     const statusStr = (d.status || '').toString().toUpperCase();
@@ -155,21 +138,6 @@ const MyDonations = () => {
     if (filterStatus === 'DELIVERED') return itemMatch && statusStr === 'DELIVERED';
     return itemMatch;
   });
-
-  const sorted = [...filtered].sort((a, b) => {
-    let av = sortKey === 'quantity' ? Number(a.quantity) || 0
-           : sortKey === 'createdAt' ? getRecordTimestampMs(a, ['donatedAt', 'createdAt', 'date'])
-           : (a[sortKey] || '').toString().toLowerCase();
-    let bv = sortKey === 'quantity' ? Number(b.quantity) || 0
-           : sortKey === 'createdAt' ? getRecordTimestampMs(b, ['donatedAt', 'createdAt', 'date'])
-           : (b[sortKey] || '').toString().toLowerCase();
-    if (av < bv) return sortDir === 'asc' ? -1 : 1;
-    if (av > bv) return sortDir === 'asc' ? 1 : -1;
-    return 0;
-  });
-
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const paged = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div className="page-container animate-fade-in-up">
@@ -207,7 +175,7 @@ const MyDonations = () => {
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
             {['ALL', 'PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED'].map(status => (
-              <button key={status} className={`filter-pill-btn ${filterStatus === status ? 'active' : ''}`} onClick={() => { setFilterStatus(status); setPage(1); }}>{status}</button>
+              <button key={status} className={`filter-pill-btn ${filterStatus === status ? 'active' : ''}`} onClick={() => setFilterStatus(status)}>{status}</button>
             ))}
           </div>
         </div>
@@ -217,198 +185,201 @@ const MyDonations = () => {
         <div className="grid-3">
           {[1,2,3].map(n => <div key={n} className="glass-card skeleton-card skeleton" />)}
         </div>
-      ) : sorted.length === 0 ? (
-        <div className="glass-card empty-state">
-          <MdVolunteerActivism className="empty-state-icon" />
-          <div className="empty-state-text">{donations.length === 0 ? 'No Donations Found' : 'No matching donations found'}</div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-            {donations.length === 0 ? "You haven't made any donations yet. Browse NGO requests to contribute relief supplies!" : 'Try clearing your search query or filter pills.'}
-          </p>
-        </div>
       ) : (
-        <div className="glass-card" style={{ padding: 0 }}>
-          {/* ── Desktop table ── */}
-          <div className="desktop-only-table">
-            <div className="table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th className={`th-sortable ${sortKey === 'itemName' ? `sort-${sortDir}` : ''}`} onClick={() => handleSort('itemName')}>
-                      Item Name <SortIcon col="itemName" />
-                    </th>
-                    <th className={`th-sortable ${sortKey === 'quantity' ? `sort-${sortDir}` : ''}`} onClick={() => handleSort('quantity')}>
-                      Quantity <SortIcon col="quantity" />
-                    </th>
-                    <th className={`th-sortable ${sortKey === 'status' ? `sort-${sortDir}` : ''}`} onClick={() => handleSort('status')}>
-                      Status <SortIcon col="status" />
-                    </th>
-                    <th>Delivery PIN</th>
-                    <th className={`th-sortable ${sortKey === 'createdAt' ? `sort-${sortDir}` : ''}`} onClick={() => handleSort('createdAt')}>
-                      Donated At <SortIcon col="createdAt" />
-                    </th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((donation, index) => {
-                    const donationId = donation.id || donation.donationId || donation._id || index;
-                    const statusStr = (donation.status || '').toString().toUpperCase();
-                    const isCopied = copiedPinId === donationId;
-
-                    return (
-                      <tr key={donationId}>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                            <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(2, 132, 199, 0.12)', color: 'var(--accent-ocean)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0 }}>
-                              <MdInventory />
-                            </div>
-                            <div>
-                              <div style={{ fontWeight: 700 }}>{donation.itemName || donation.item || 'Relief Item'}</div>
-                              {donation.carrier && donation.trackingNumber && (
-                                <div style={{ fontSize: '0.75rem', color: '#7c3aed', display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                                  <MdLocalShipping size={12} /> {donation.carrier}: #{donation.trackingNumber}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td><span style={{ fontWeight: 700, color: 'var(--accent-ocean)' }}>{donation.quantity}</span></td>
-                        <td><StatusBadge status={donation.status} /></td>
-                        <td>
-                          {donation.verificationCode ? (
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(2, 132, 199, 0.08)', padding: '3px 8px', borderRadius: '6px' }}>
-                              <MdVpnKey size={14} style={{ color: 'var(--accent-ocean)' }} />
-                              <span style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.875rem', letterSpacing: '1px', color: 'var(--text-primary)' }}>
-                                {donation.verificationCode}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => copyPin(donation.verificationCode, donationId)}
-                                title="Copy 6-digit PIN"
-                                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center', color: isCopied ? '#16a34a' : 'var(--text-muted)' }}
-                              >
-                                {isCopied ? <MdCheck size={14} /> : <MdContentCopy size={13} />}
-                              </button>
-                            </div>
-                          ) : (
-                            <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>—</span>
-                          )}
-                        </td>
-                        <td style={{ color: 'var(--text-secondary)', fontSize: '0.875rem' }}>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</td>
-                        <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                            {statusStr === 'ACCEPTED' && (
-                              <button
-                                type="button"
-                                className="btn btn-primary btn-sm"
-                                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', padding: '4px 9px', background: '#7c3aed', borderColor: '#7c3aed' }}
-                                onClick={() => openDispatchModal(donation)}
-                              >
-                                <MdLocalShipping /> Dispatch / Track
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', padding: '4px 8px' }}
-                              onClick={() => setSelectedDonation(donation)}
-                            >
-                              <MdLocationOn style={{ color: 'var(--accent-ocean)' }} /> Details
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* ── Mobile cards ── */}
-          <div className="mobile-only-cards" style={{ padding: '0.5rem' }}>
-            {paged.map((donation, index) => {
-              const donationId = donation.id || donation.donationId || donation._id || index;
-              const statusStr = (donation.status || '').toString().toUpperCase();
-              const isCopied = copiedPinId === donationId;
-
-              return (
-                <div key={donationId} className="admin-donation-card">
-                  <div className="admin-card-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', minWidth: 0, flex: 1 }}>
-                      <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(2, 132, 199, 0.12)', color: 'var(--accent-ocean)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0 }}>
-                        <MdInventory />
-                      </div>
-                      <div className="admin-card-title">{donation.itemName || donation.item || 'Relief Item'}</div>
-                    </div>
-                    <StatusBadge status={donation.status} />
+        <DataTable
+          columns={[
+            {
+              key: 'itemName',
+              label: 'Item & Shipment',
+              sortable: true,
+              sortValue: (d) => d.itemName || d.item || '',
+              minWidth: '210px',
+              render: (donation) => (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                  <div className="dt-icon-box" style={{ background: 'rgba(2, 132, 199, 0.1)', color: '#0284c7' }}>
+                    <MdInventory />
                   </div>
-
-                  <div className="admin-card-meta">
-                    <span>Qty: <strong style={{ color: 'var(--accent-ocean)' }}>{donation.quantity}</strong></span>
-                    <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
-                  </div>
-
-                  {donation.carrier && donation.trackingNumber && (
-                    <div style={{ fontSize: '0.75rem', color: '#7c3aed', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <MdLocalShipping size={12} /> {donation.carrier}: #{donation.trackingNumber}
-                    </div>
-                  )}
-
-                  {donation.verificationCode && (
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(2, 132, 199, 0.08)', padding: '4px 8px', borderRadius: '6px', alignSelf: 'flex-start' }}>
-                      <MdVpnKey size={14} style={{ color: 'var(--accent-ocean)' }} />
-                      <span className="pin-display" style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.875rem', letterSpacing: '1px', color: 'var(--text-primary)' }}>
-                        PIN: {donation.verificationCode}
+                  <div className="dt-cell-stack">
+                    <span className="dt-cell-primary">{donation.itemName || donation.item || 'Relief Item'}</span>
+                    {donation.carrier && donation.trackingNumber ? (
+                      <span className="dt-cell-secondary" style={{ color: '#7c3aed', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <MdLocalShipping size={12} /> {donation.carrier}: #{donation.trackingNumber}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => copyPin(donation.verificationCode, donationId)}
-                        title="Copy 6-digit PIN"
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center', color: isCopied ? '#16a34a' : 'var(--text-muted)' }}
-                      >
-                        {isCopied ? <MdCheck size={14} /> : <MdContentCopy size={13} />}
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="admin-card-footer my-donation-card-footer">
+                    ) : donation.ngoTitle ? (
+                      <span className="dt-cell-secondary">{donation.ngoTitle}</span>
+                    ) : null}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: 'quantity',
+              label: 'Qty',
+              sortable: true,
+              align: 'right',
+              sortValue: (d) => Number(d.quantity) || 0,
+              width: '85px',
+              render: (d) => <span className="dt-num" style={{ color: '#0284c7' }}>{d.quantity}</span>,
+            },
+            {
+              key: 'status',
+              label: 'Status',
+              sortable: true,
+              sortValue: (d) => d.status || '',
+              width: '130px',
+              render: (d) => <StatusBadge status={d.status} />,
+            },
+            {
+              key: 'verificationCode',
+              label: 'Delivery PIN',
+              width: '140px',
+              render: (donation, index) => {
+                const donationId = donation.id || donation.donationId || donation._id || index;
+                const isCopied = copiedPinId === donationId;
+                return donation.verificationCode ? (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#f0f9ff', border: '1px solid #bae6fd', padding: '3px 8px', borderRadius: '6px' }}>
+                    <MdVpnKey size={13} style={{ color: '#0284c7' }} />
+                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, fontSize: '0.8rem', letterSpacing: '1px', color: '#0f172a' }}>
+                      {donation.verificationCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyPin(donation.verificationCode, donationId)}
+                      title="Copy 6-digit PIN"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '1px', display: 'flex', alignItems: 'center', color: isCopied ? '#16a34a' : '#64748b' }}
+                    >
+                      {isCopied ? <MdCheck size={13} /> : <MdContentCopy size={12} />}
+                    </button>
+                  </div>
+                ) : (
+                  <span className="dt-muted">—</span>
+                );
+              },
+            },
+            {
+              key: 'donatedAt',
+              label: 'Donated At',
+              sortable: true,
+              defaultDir: 'desc',
+              sortValue: (d) => getRecordTimestampMs(d, ['donatedAt', 'createdAt', 'date']),
+              width: '145px',
+              render: (d) => <DateTimeCell record={d} keys={['donatedAt', 'createdAt', 'date']} />,
+            },
+            {
+              key: 'actions',
+              label: 'Actions',
+              align: 'right',
+              width: '215px',
+              render: (donation) => {
+                const statusStr = (donation.status || '').toString().toUpperCase();
+                return (
+                  <div className="dt-action-group">
                     {statusStr === 'ACCEPTED' && (
                       <button
                         type="button"
-                        className="btn btn-primary btn-sm"
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', padding: '8px 12px', background: '#7c3aed', borderColor: '#7c3aed', width: '100%', justifyContent: 'center' }}
+                        className="dt-action-btn dt-action-violet"
                         onClick={() => openDispatchModal(donation)}
                       >
-                        <MdLocalShipping /> Dispatch / Track
+                        <MdLocalShipping size={13} /> Dispatch
                       </button>
                     )}
-
                     <button
                       type="button"
-                      className="btn btn-secondary btn-sm"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.75rem', padding: '8px 12px', width: '100%', justifyContent: 'center' }}
+                      className="dt-action-btn"
                       onClick={() => setSelectedDonation(donation)}
                     >
-                      <MdLocationOn style={{ color: 'var(--accent-ocean)' }} /> Details & Drop-off
+                      <MdLocationOn size={14} style={{ color: '#0284c7' }} /> Details
                     </button>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {totalPages > 1 && (
-            <div className="pagination-bar">
-              <button className="page-btn" disabled={page === 1} onClick={() => setPage(p => p - 1)}>‹</button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-                <button key={p} className={`page-btn ${p === page ? 'active' : ''}`} onClick={() => setPage(p)}>{p}</button>
-              ))}
-              <button className="page-btn" disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>›</button>
+                );
+              },
+            },
+          ]}
+          data={filtered}
+          rowKey={(d, idx) => d.id || d.donationId || d._id || idx}
+          recordLabel="donations"
+          defaultSortKey="donatedAt"
+          defaultSortDir="desc"
+          defaultPageSize={8}
+          emptyState={
+            <div className="glass-card empty-state">
+              <MdVolunteerActivism className="empty-state-icon" />
+              <div className="empty-state-text">{donations.length === 0 ? 'No Donations Found' : 'No matching donations found'}</div>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+                {donations.length === 0 ? "You haven't made any donations yet. Browse NGO requests to contribute relief supplies!" : 'Try clearing your search query or filter pills.'}
+              </p>
             </div>
-          )}
-        </div>
+          }
+          renderMobileCard={(donation, index) => {
+            const donationId = donation.id || donation.donationId || donation._id || index;
+            const statusStr = (donation.status || '').toString().toUpperCase();
+            const isCopied = copiedPinId === donationId;
+
+            return (
+              <div key={donationId} className="admin-donation-card">
+                <div className="admin-card-header">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', minWidth: 0, flex: 1 }}>
+                    <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'rgba(2, 132, 199, 0.12)', color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', flexShrink: 0 }}>
+                      <MdInventory />
+                    </div>
+                    <div className="admin-card-title">{donation.itemName || donation.item || 'Relief Item'}</div>
+                  </div>
+                  <StatusBadge status={donation.status} />
+                </div>
+
+                <div className="admin-card-meta">
+                  <span>Qty: <strong style={{ color: '#0284c7' }}>{donation.quantity}</strong></span>
+                  <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
+                </div>
+
+                {donation.carrier && donation.trackingNumber && (
+                  <div style={{ fontSize: '0.75rem', color: '#7c3aed', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <MdLocalShipping size={12} /> {donation.carrier}: #{donation.trackingNumber}
+                  </div>
+                )}
+
+                {donation.verificationCode && (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(2, 132, 199, 0.08)', padding: '4px 8px', borderRadius: '6px', alignSelf: 'flex-start' }}>
+                    <MdVpnKey size={14} style={{ color: '#0284c7' }} />
+                    <span className="pin-display" style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.875rem', letterSpacing: '1px', color: 'var(--text-primary)' }}>
+                      PIN: {donation.verificationCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyPin(donation.verificationCode, donationId)}
+                      title="Copy 6-digit PIN"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center', color: isCopied ? '#16a34a' : 'var(--text-muted)' }}
+                    >
+                      {isCopied ? <MdCheck size={14} /> : <MdContentCopy size={13} />}
+                    </button>
+                  </div>
+                )}
+
+                <div className="admin-card-footer my-donation-card-footer">
+                  {statusStr === 'ACCEPTED' && (
+                    <button
+                      type="button"
+                      className="dt-action-btn dt-action-violet"
+                      style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }}
+                      onClick={() => openDispatchModal(donation)}
+                    >
+                      <MdLocalShipping /> Dispatch / Track
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    className="dt-action-btn"
+                    style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }}
+                    onClick={() => setSelectedDonation(donation)}
+                  >
+                    <MdLocationOn style={{ color: '#0284c7' }} /> Details & Drop-off
+                  </button>
+                </div>
+              </div>
+            );
+          }}
+        />
       )}
 
       {/* ── Dispatch Shipment Modal ── */}

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { MdVolunteerActivism, MdRefresh, MdSearch, MdDownload } from 'react-icons/md';
+import { MdVolunteerActivism, MdRefresh, MdSearch, MdDownload, MdInventory, MdAccessTime } from 'react-icons/md';
 import { getDonations } from '../../api/adminApi';
 import StatusBadge from '../../components/StatusBadge';
-import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
+import DataTable, { CopyableId, DateTimeCell } from '../../components/DataTable';
+import { formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
 
 const AllDonations = () => {
   const [donations, setDonations] = useState([]);
@@ -28,24 +29,23 @@ const AllDonations = () => {
     fetchDonations();
   }, []);
 
-  // CSV Export function
   const exportToCSV = () => {
     if (!donations || donations.length === 0) {
       toast.error('No donations available to export.');
       return;
     }
     const headers = ['Donation ID', 'Donor ID', 'Item Name', 'Quantity', 'Status', 'Donated At', 'NGO Request ID'];
-    const rows = filteredDonations.map(d => [
+    const rows = filteredDonations.map((d) => [
       `"${d.id || d._id || ''}"`,
       `"${d.donorId || ''}"`,
       `"${(d.itemName || '').replace(/"/g, '""')}"`,
       d.quantity || 0,
       `"${d.status || 'PENDING'}"`,
       `"${formatRecordDateTime(d, ['donatedAt', 'createdAt', 'date'])}"`,
-      `"${d.ngoRequestId || ''}"`
+      `"${d.ngoRequestId || ''}"`,
     ]);
 
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
@@ -56,20 +56,81 @@ const AllDonations = () => {
     toast.success('Admin donations CSV exported!');
   };
 
-  // Filter donations
-  const filteredDonations = donations.filter(d => {
-    const itemMatch = (d.itemName || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const donorMatch = String(d.donorId || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const ngoMatch = String(d.ngoRequestId || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesSearch = itemMatch || donorMatch || ngoMatch;
+  const filteredDonations = donations.filter((d) => {
+    const q = searchTerm.toLowerCase();
+    const itemMatch = (d.itemName || '').toLowerCase().includes(q);
+    const donorMatch = String(d.donorId || '').toLowerCase().includes(q);
+    const ngoMatch = String(d.ngoRequestId || '').toLowerCase().includes(q);
+    const idMatch = String(d.id || d._id || '').toLowerCase().includes(q);
+    const matchesSearch = itemMatch || donorMatch || ngoMatch || idMatch;
 
     const statusStr = (d.status || '').toString().toUpperCase();
-    if (filterStatus === 'PENDING') return matchesSearch && statusStr === 'PENDING';
-    if (filterStatus === 'ACCEPTED') return matchesSearch && statusStr === 'ACCEPTED';
-    if (filterStatus === 'DISPATCHED') return matchesSearch && statusStr === 'DISPATCHED';
-    if (filterStatus === 'DELIVERED') return matchesSearch && statusStr === 'DELIVERED';
+    if (filterStatus !== 'ALL') return matchesSearch && statusStr === filterStatus;
     return matchesSearch;
   });
+
+  const columns = [
+    {
+      key: 'id',
+      label: 'Donation ID',
+      width: '130px',
+      render: (d) => <CopyableId value={d.id || d._id} prefix="#" />,
+    },
+    {
+      key: 'itemName',
+      label: 'Item & Donor',
+      sortable: true,
+      sortValue: (d) => d.itemName || '',
+      minWidth: '210px',
+      render: (d) => (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+          <div className="dt-icon-box" style={{ background: 'rgba(2, 132, 199, 0.1)', color: '#0284c7' }}>
+            <MdInventory />
+          </div>
+          <div className="dt-cell-stack">
+            <span className="dt-cell-primary">{d.itemName || 'Relief Item'}</span>
+            <span className="dt-cell-secondary">Donor: {d.donorId || 'Anonymous'}</span>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'quantity',
+      label: 'Qty',
+      sortable: true,
+      align: 'right',
+      sortValue: (d) => Number(d.quantity) || 0,
+      width: '90px',
+      render: (d) => (
+        <span className="dt-num" style={{ color: '#0284c7' }}>
+          {d.quantity ?? 0}
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      sortValue: (d) => d.status || '',
+      width: '130px',
+      render: (d) => <StatusBadge status={d.status} />,
+    },
+    {
+      key: 'donatedAt',
+      label: 'Donated At',
+      sortable: true,
+      defaultDir: 'desc',
+      sortValue: (d) => getRecordTimestampMs(d, ['donatedAt', 'createdAt', 'date']),
+      width: '150px',
+      render: (d) => <DateTimeCell record={d} keys={['donatedAt', 'createdAt', 'date']} />,
+    },
+    {
+      key: 'ngoRequestId',
+      label: 'NGO Request',
+      width: '140px',
+      render: (d) => <CopyableId value={d.ngoRequestId} prefix="#" />,
+    },
+  ];
 
   return (
     <div className="page-container animate-fade-in-up">
@@ -95,7 +156,6 @@ const AllDonations = () => {
         </div>
       </div>
 
-      {/* Filter Toolbar */}
       {!loading && donations.length > 0 && (
         <div className="filter-toolbar">
           <div className="search-box-wrapper">
@@ -103,14 +163,14 @@ const AllDonations = () => {
             <input
               type="text"
               className="search-box-input"
-              placeholder="Search by item name, donor ID, or NGO request ID..."
+              placeholder="Search by item name, donor ID, donation ID, or NGO request ID..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <div className="filter-pills-container">
-            <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
-            {['ALL', 'PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED'].map(status => (
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
+            {['ALL', 'PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED'].map((status) => (
               <button
                 key={status}
                 className={`filter-pill-btn ${filterStatus === status ? 'active' : ''}`}
@@ -125,87 +185,45 @@ const AllDonations = () => {
 
       {loading ? (
         <div className="grid-3">
-          {[1, 2, 3].map(n => (
+          {[1, 2, 3].map((n) => (
             <div key={n} className="glass-card skeleton-card skeleton" />
           ))}
         </div>
-      ) : filteredDonations.length === 0 ? (
-        <div className="glass-card">
-          <div className="empty-state">
-            <MdVolunteerActivism className="empty-state-icon" />
-            <p className="empty-state-text">
-              {donations.length === 0 ? 'No donations found.' : 'No donations matching search filter.'}
-            </p>
-          </div>
-        </div>
       ) : (
-        <div className="glass-card" style={{ padding: 0 }}>
-          {/* ── Desktop table ── */}
-          <div className="desktop-only-table">
-            <div className="table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Donor ID</th>
-                    <th>Item Name</th>
-                    <th>Quantity</th>
-                    <th>Status</th>
-                    <th>Donated At</th>
-                    <th>NGO Request ID</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredDonations.map((donation) => (
-                    <tr key={donation.id || donation._id || Math.random()}>
-                      <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                        {(donation.id || donation._id) ? String(donation.id || donation._id) : 'N/A'}
-                      </td>
-                      <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                        {donation.donorId ? String(donation.donorId) : 'N/A'}
-                      </td>
-                      <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                        {donation.itemName || 'N/A'}
-                      </td>
-                      <td style={{ fontWeight: 700, color: 'var(--accent-ocean)' }}>
-                        {donation.quantity !== undefined && donation.quantity !== null ? donation.quantity : 0}
-                      </td>
-                      <td>
-                        <StatusBadge status={donation.status} />
-                      </td>
-                      <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                        {formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}
-                      </td>
-                      <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                        {donation.ngoRequestId ? String(donation.ngoRequestId) : 'N/A'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <DataTable
+          columns={columns}
+          data={filteredDonations}
+          rowKey={(d, idx) => d.id || d._id || idx}
+          recordLabel="donations"
+          defaultSortKey="donatedAt"
+          defaultSortDir="desc"
+          emptyState={
+            <div className="glass-card empty-state">
+              <MdVolunteerActivism className="empty-state-icon" />
+              <p className="empty-state-text">
+                {donations.length === 0 ? 'No donations found.' : 'No donations matching search filter.'}
+              </p>
             </div>
-          </div>
-
-          {/* ── Mobile cards ── */}
-          <div className="mobile-only-cards" style={{ padding: '0.5rem' }}>
-            {filteredDonations.map((donation) => (
-              <div key={donation.id || donation._id || Math.random()} className="admin-donation-card">
-                <div className="admin-card-header">
-                  <div className="admin-card-title">{donation.itemName || 'N/A'}</div>
-                  <StatusBadge status={donation.status} />
-                </div>
-                <div className="admin-card-meta">
-                  <span>Qty: <strong style={{ color: 'var(--accent-ocean)' }}>{donation.quantity ?? 0}</strong></span>
-                  <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
-                </div>
-                <div className="admin-card-meta" style={{ marginTop: '2px' }}>
-                  <span className="admin-card-id">Donor: {donation.donorId ? String(donation.donorId).slice(0, 12) + '…' : 'N/A'}</span>
-                  <span className="admin-card-id">Req: {donation.ngoRequestId ? String(donation.ngoRequestId).slice(0, 10) + '…' : 'N/A'}</span>
-                </div>
+          }
+          renderMobileCard={(donation, idx) => (
+            <div key={donation.id || donation._id || idx} className="admin-donation-card">
+              <div className="admin-card-header">
+                <div className="admin-card-title">{donation.itemName || 'N/A'}</div>
+                <StatusBadge status={donation.status} />
               </div>
-            ))}
-          </div>
-        </div>
+              <div className="admin-card-meta">
+                <span>Qty: <strong style={{ color: '#0284c7' }}>{donation.quantity ?? 0}</strong></span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <MdAccessTime size={12} /> {formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}
+                </span>
+              </div>
+              <div className="admin-card-meta" style={{ marginTop: '2px' }}>
+                <span className="admin-card-id">Donor: {donation.donorId || 'N/A'}</span>
+                <CopyableId value={donation.ngoRequestId} prefix="Req #" />
+              </div>
+            </div>
+          )}
+        />
       )}
     </div>
   );

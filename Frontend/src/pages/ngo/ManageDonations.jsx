@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { getAvailableDonations, acceptDonation, deliverDonation } from '../../api/ngoApi';
 import StatusBadge from '../../components/StatusBadge';
-import { formatDateTime, formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
+import DataTable, { DateTimeCell } from '../../components/DataTable';
+import { formatDateTime, formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
 import { 
   MdLocalShipping, 
@@ -13,7 +14,6 @@ import {
   MdDownload,
   MdVpnKey,
   MdClose,
-  MdInfo,
   MdAccessTime
 } from 'react-icons/md';
 
@@ -198,193 +198,205 @@ const ManageDonations = () => {
             <div key={n} className="glass-card skeleton-card skeleton" />
           ))}
         </div>
-      ) : filteredDonations.length === 0 ? (
-        <div className="glass-card empty-state">
-          <div className="empty-state-icon">
-            <MdLocalShipping />
-          </div>
-          <h3 className="empty-state-text">
-            {donations.length === 0 ? 'No Donations Available' : 'No donations matching search filter'}
-          </h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9375rem' }}>
-            {donations.length === 0
-              ? 'There are currently no active or pending donations assigned to your requests.'
-              : 'Try clearing your search query or filter pills.'}
-          </p>
-        </div>
       ) : (
-        <div className="glass-card" style={{ padding: 0 }}>
-          {/* ── Desktop table ── */}
-          <div className="desktop-only-table">
-            <div className="table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Item Name</th>
-                    <th>Quantity</th>
-                    <th>Donor ID</th>
-                    <th>Status</th>
-                    <th>Donated At</th>
-                    <th>Shipment / Tracking</th>
-                    <th style={{ textAlign: 'right' }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredDonations.map((donation) => {
-                    const donationId = donation.id || donation._id;
-                    const isAccepting = actionLoading[donationId] === 'accept';
-                    const statusStr = (donation.status || '').toString().toUpperCase();
-
-                    return (
-                      <tr key={donationId}>
-                        <td style={{ fontWeight: 700 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <MdInventory style={{ color: 'var(--accent-ocean)', fontSize: '1.1rem', flexShrink: 0 }} />
-                            <div>
-                              <div>{donation.itemName || 'N/A'}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span style={{ fontWeight: 700, color: 'var(--accent-cyan)' }}>
-                            {donation.quantity}
-                          </span>
-                        </td>
-                        <td style={{ color: 'var(--text-secondary)', fontFamily: 'monospace', fontSize: '0.85rem' }}>
-                          {donation.donorId || 'Anonymous'}
-                        </td>
-                        <td>
-                          <StatusBadge status={donation.status} />
-                        </td>
-                        <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
-                          {formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}
-                        </td>
-                        <td>
-                          {donation.carrier || donation.trackingNumber ? (
-                            <div style={{ fontSize: '0.8125rem', color: '#5b21b6', background: 'rgba(124, 58, 237, 0.08)', padding: '3px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                              <MdLocalShipping size={13} style={{ color: '#7c3aed' }} />
-                              <span><strong>{donation.carrier || 'Courier'}</strong> {donation.trackingNumber ? `(#${donation.trackingNumber})` : ''}</span>
-                            </div>
-                          ) : (
-                            <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Pending Dispatch</span>
-                          )}
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          {statusStr === 'PENDING' && (
-                            <button
-                              className="btn btn-primary btn-sm"
-                              onClick={() => handleAccept(donationId)}
-                              disabled={Boolean(actionLoading[donationId])}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}
-                            >
-                              {isAccepting ? (
-                                <div className="spinner" style={{ width: '14px', height: '14px', borderWidth: '2px' }} />
-                              ) : (
-                                <MdCheckCircle style={{ fontSize: '1rem' }} />
-                              )}
-                              Accept
-                            </button>
-                          )}
-
-                          {(statusStr === 'ACCEPTED' || statusStr === 'DISPATCHED') && (
-                            <button
-                              className="btn btn-success btn-sm"
-                              onClick={() => openVerifyModal(donation)}
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: '#059669', borderColor: '#059669' }}
-                            >
-                              <MdCheckCircle style={{ fontSize: '1rem' }} />
-                              Verify & Receive
-                            </button>
-                          )}
-
-                          {statusStr === 'DELIVERED' && (
-                            <span style={{ color: 'var(--color-delivered)', fontSize: '0.8125rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                              <MdCheckCircle /> Delivered & Verified
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* ── Mobile cards ── */}
-          <div className="mobile-only-cards" style={{ padding: '0.5rem' }}>
-            {filteredDonations.map((donation) => {
-              const donationId = donation.id || donation._id;
-              const isAccepting = actionLoading[donationId] === 'accept';
-              const statusStr = (donation.status || '').toString().toUpperCase();
-
-              return (
-                <div key={donationId} className="admin-donation-card">
-                  <div className="admin-card-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1 }}>
-                      <MdInventory style={{ color: 'var(--accent-ocean)', fontSize: '1.1rem', flexShrink: 0 }} />
-                      <div className="admin-card-title">{donation.itemName || 'N/A'}</div>
-                    </div>
-                    <StatusBadge status={donation.status} />
+        <DataTable
+          columns={[
+            {
+              key: 'itemName',
+              label: 'Item & Tracking',
+              sortable: true,
+              sortValue: (d) => d.itemName || '',
+              minWidth: '210px',
+              render: (d) => (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                  <div className="dt-icon-box" style={{ background: 'rgba(2, 132, 199, 0.1)', color: '#0284c7' }}>
+                    <MdInventory />
                   </div>
-
-                  <div className="admin-card-meta">
-                    <span>Qty: <strong style={{ color: 'var(--accent-cyan)' }}>{donation.quantity}</strong></span>
-                    <span className="admin-card-id">Donor: {donation.donorId ? String(donation.donorId).slice(0, 10) + '…' : 'Anonymous'}</span>
+                  <div className="dt-cell-stack">
+                    <span className="dt-cell-primary">{d.itemName || 'N/A'}</span>
+                    <span className="dt-cell-secondary">Donor: {d.donorId || 'Anonymous'}</span>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <MdAccessTime size={13} style={{ color: 'var(--accent-ocean)' }} />
-                    <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
+                </div>
+              ),
+            },
+            {
+              key: 'quantity',
+              label: 'Qty',
+              sortable: true,
+              align: 'right',
+              sortValue: (d) => Number(d.quantity) || 0,
+              width: '85px',
+              render: (d) => <span className="dt-num" style={{ color: '#0284c7' }}>{d.quantity}</span>,
+            },
+            {
+              key: 'status',
+              label: 'Status',
+              sortable: true,
+              sortValue: (d) => d.status || '',
+              width: '130px',
+              render: (d) => <StatusBadge status={d.status} />,
+            },
+            {
+              key: 'donatedAt',
+              label: 'Donated At',
+              sortable: true,
+              defaultDir: 'desc',
+              sortValue: (d) => getRecordTimestampMs(d, ['donatedAt', 'createdAt', 'date']),
+              width: '145px',
+              render: (d) => <DateTimeCell record={d} keys={['donatedAt', 'createdAt', 'date']} />,
+            },
+            {
+              key: 'shipment',
+              label: 'Shipment / Tracking',
+              minWidth: '175px',
+              render: (d) =>
+                d.carrier || d.trackingNumber ? (
+                  <div style={{ fontSize: '0.76rem', color: '#5b21b6', background: '#f5f3ff', border: '1px solid #ddd6fe', padding: '3px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <MdLocalShipping size={13} style={{ color: '#7c3aed' }} />
+                    <span>
+                      <strong>{d.carrier || 'Courier'}</strong>
+                      {d.trackingNumber ? ` (#${d.trackingNumber})` : ''}
+                    </span>
                   </div>
-
-                  {donation.carrier || donation.trackingNumber ? (
-                    <div style={{ fontSize: '0.78rem', color: '#5b21b6', background: 'rgba(124, 58, 237, 0.08)', padding: '4px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', alignSelf: 'flex-start' }}>
-                      <MdLocalShipping size={13} style={{ color: '#7c3aed' }} />
-                      <span><strong>{donation.carrier || 'Courier'}</strong> {donation.trackingNumber ? `(#${donation.trackingNumber})` : ''}</span>
-                    </div>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>Pending Dispatch</span>
-                  )}
-
-                  <div className="admin-card-footer">
+                ) : (
+                  <span className="dt-muted">Pending Dispatch</span>
+                ),
+            },
+            {
+              key: 'actions',
+              label: 'Actions',
+              align: 'right',
+              width: '165px',
+              render: (donation) => {
+                const donationId = donation.id || donation._id;
+                const isAccepting = actionLoading[donationId] === 'accept';
+                const statusStr = (donation.status || '').toString().toUpperCase();
+                return (
+                  <div className="dt-action-group">
                     {statusStr === 'PENDING' && (
                       <button
-                        className="btn btn-primary btn-sm"
+                        type="button"
+                        className="dt-action-btn dt-action-primary"
                         onClick={() => handleAccept(donationId)}
                         disabled={Boolean(actionLoading[donationId])}
-                        style={{ width: '100%', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: '0.375rem', padding: '8px 12px' }}
                       >
                         {isAccepting ? (
-                          <div className="spinner" style={{ width: '14px', height: '14px', borderWidth: '2px' }} />
+                          <div className="spinner" style={{ width: '12px', height: '12px', borderWidth: '2px' }} />
                         ) : (
-                          <MdCheckCircle style={{ fontSize: '1rem' }} />
+                          <MdCheckCircle size={14} />
                         )}
-                        Accept Donation
+                        Accept
                       </button>
                     )}
 
                     {(statusStr === 'ACCEPTED' || statusStr === 'DISPATCHED') && (
                       <button
-                        className="btn btn-success btn-sm"
+                        type="button"
+                        className="dt-action-btn dt-action-success"
                         onClick={() => openVerifyModal(donation)}
-                        style={{ width: '100%', justifyContent: 'center', display: 'inline-flex', alignItems: 'center', gap: '0.375rem', background: '#059669', borderColor: '#059669', padding: '8px 12px' }}
                       >
-                        <MdCheckCircle style={{ fontSize: '1rem' }} />
-                        Verify & Receive
+                        <MdCheckCircle size={14} /> Verify & Receive
                       </button>
                     )}
 
                     {statusStr === 'DELIVERED' && (
-                      <span style={{ color: 'var(--color-delivered)', fontSize: '0.8125rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem', width: '100%', justifyContent: 'center', padding: '4px 0' }}>
-                        <MdCheckCircle /> Delivered & Verified
+                      <span style={{ color: '#059669', fontSize: '0.78rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <MdCheckCircle size={15} /> Verified
                       </span>
                     )}
                   </div>
+                );
+              },
+            },
+          ]}
+          data={filteredDonations}
+          rowKey={(d, idx) => d.id || d._id || idx}
+          recordLabel="donations"
+          defaultSortKey="donatedAt"
+          defaultSortDir="desc"
+          emptyState={
+            <div className="glass-card empty-state">
+              <div className="empty-state-icon">
+                <MdLocalShipping />
+              </div>
+              <h3 className="empty-state-text">
+                {donations.length === 0 ? 'No Donations Available' : 'No donations matching search filter'}
+              </h3>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.9375rem' }}>
+                {donations.length === 0
+                  ? 'There are currently no active or pending donations assigned to your requests.'
+                  : 'Try clearing your search query or filter pills.'}
+              </p>
+            </div>
+          }
+          renderMobileCard={(donation) => {
+            const donationId = donation.id || donation._id;
+            const isAccepting = actionLoading[donationId] === 'accept';
+            const statusStr = (donation.status || '').toString().toUpperCase();
+
+            return (
+              <div key={donationId} className="admin-donation-card">
+                <div className="admin-card-header">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: 0, flex: 1 }}>
+                    <MdInventory style={{ color: '#0284c7', fontSize: '1.1rem', flexShrink: 0 }} />
+                    <div className="admin-card-title">{donation.itemName || 'N/A'}</div>
+                  </div>
+                  <StatusBadge status={donation.status} />
                 </div>
-              );
-            })}
-          </div>
-        </div>
+
+                <div className="admin-card-meta">
+                  <span>Qty: <strong style={{ color: '#0284c7' }}>{donation.quantity}</strong></span>
+                  <span className="admin-card-id">Donor: {donation.donorId || 'Anonymous'}</span>
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <MdAccessTime size={13} style={{ color: '#0284c7' }} />
+                  <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
+                </div>
+
+                {donation.carrier || donation.trackingNumber ? (
+                  <div style={{ fontSize: '0.78rem', color: '#5b21b6', background: 'rgba(124, 58, 237, 0.08)', padding: '4px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px', alignSelf: 'flex-start' }}>
+                    <MdLocalShipping size={13} style={{ color: '#7c3aed' }} />
+                    <span><strong>{donation.carrier || 'Courier'}</strong> {donation.trackingNumber ? `(#${donation.trackingNumber})` : ''}</span>
+                  </div>
+                ) : (
+                  <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>Pending Dispatch</span>
+                )}
+
+                <div className="admin-card-footer">
+                  {statusStr === 'PENDING' && (
+                    <button
+                      type="button"
+                      className="dt-action-btn dt-action-primary"
+                      onClick={() => handleAccept(donationId)}
+                      disabled={Boolean(actionLoading[donationId])}
+                      style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }}
+                    >
+                      {isAccepting ? <div className="spinner" style={{ width: '14px', height: '14px', borderWidth: '2px' }} /> : <MdCheckCircle size={15} />}
+                      Accept Donation
+                    </button>
+                  )}
+
+                  {(statusStr === 'ACCEPTED' || statusStr === 'DISPATCHED') && (
+                    <button
+                      type="button"
+                      className="dt-action-btn dt-action-success"
+                      onClick={() => openVerifyModal(donation)}
+                      style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }}
+                    >
+                      <MdCheckCircle size={15} /> Verify & Receive
+                    </button>
+                  )}
+
+                  {statusStr === 'DELIVERED' && (
+                    <span style={{ color: '#059669', fontSize: '0.8125rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem', width: '100%', justifyContent: 'center', padding: '4px 0' }}>
+                      <MdCheckCircle /> Delivered & Verified
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          }}
+        />
       )}
 
       {/* ── Delivery Verification Modal ── */}

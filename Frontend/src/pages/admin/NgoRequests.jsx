@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { MdBusinessCenter, MdRefresh, MdLocationOn, MdAccessTime } from 'react-icons/md';
+import { MdBusinessCenter, MdRefresh, MdLocationOn, MdSearch, MdAccessTime } from 'react-icons/md';
 import { getNgoRequests } from '../../api/adminApi';
 import StatusBadge from '../../components/StatusBadge';
-import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
+import DataTable, { CopyableId, DateTimeCell } from '../../components/DataTable';
+import { formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
 
 const NgoRequests = () => {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterStatus, setFilterStatus] = useState('ALL');
 
   const fetchNgoRequests = async () => {
     setLoading(true);
@@ -39,6 +42,123 @@ const NgoRequests = () => {
     return 'N/A';
   };
 
+  const filteredRequests = requests.filter((r) => {
+    const q = searchTerm.toLowerCase();
+    const matchesSearch =
+      (r.title || '').toLowerCase().includes(q) ||
+      (r.resourceNeeded || '').toLowerCase().includes(q) ||
+      String(r.ngoId || '').toLowerCase().includes(q) ||
+      String(r.id || r._id || '').toLowerCase().includes(q);
+    const statusStr = (r.status || '').toString().toUpperCase();
+    if (filterStatus !== 'ALL') return matchesSearch && statusStr === filterStatus;
+    return matchesSearch;
+  });
+
+  const columns = [
+    {
+      key: 'id',
+      label: 'Request ID',
+      width: '125px',
+      render: (r) => <CopyableId value={r.id || r._id} prefix="#" />,
+    },
+    {
+      key: 'title',
+      label: 'Title & NGO',
+      sortable: true,
+      sortValue: (r) => r.title || '',
+      minWidth: '210px',
+      render: (r) => (
+        <div className="dt-cell-stack">
+          <span className="dt-cell-primary">{r.title || 'Untitled Request'}</span>
+          <span className="dt-cell-secondary">
+            {r.contactEmail || r.ngoId || 'NGO Relief'}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: 'resourceNeeded',
+      label: 'Resource',
+      sortable: true,
+      sortValue: (r) => r.resourceNeeded || '',
+      render: (r) => (
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            padding: '3px 9px',
+            borderRadius: '6px',
+            background: '#f0f9ff',
+            border: '1px solid #bae6fd',
+            color: '#0369a1',
+            fontSize: '0.76rem',
+            fontWeight: 600,
+          }}
+        >
+          {r.resourceNeeded || 'N/A'}
+        </span>
+      ),
+    },
+    {
+      key: 'progress',
+      label: 'Fulfillment',
+      sortable: true,
+      sortValue: (r) => {
+        const needed = Number(r.quantityNeeded) || 1;
+        const received = Number(r.quantityReceived) || 0;
+        return Math.round((received / needed) * 100);
+      },
+      width: '165px',
+      render: (r) => {
+        const needed = Number(r.quantityNeeded) || 0;
+        const received = Number(r.quantityReceived) || 0;
+        const pct = needed > 0 ? Math.min(Math.round((received / needed) * 100), 100) : 0;
+        return (
+          <div className="dt-progress-wrap">
+            <div className="dt-progress-labels">
+              <span>{received} / {needed}</span>
+              <span>{pct}%</span>
+            </div>
+            <div className="dt-progress-track">
+              <div
+                className={`dt-progress-fill ${pct >= 100 ? 'is-complete' : ''}`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      sortable: true,
+      sortValue: (r) => r.status || '',
+      width: '120px',
+      render: (r) => <StatusBadge status={r.status} />,
+    },
+    {
+      key: 'createdAt',
+      label: 'Created At',
+      sortable: true,
+      defaultDir: 'desc',
+      sortValue: (r) => getRecordTimestampMs(r, ['createdAt', 'updatedAt', 'date']),
+      width: '150px',
+      render: (r) => <DateTimeCell record={r} keys={['createdAt', 'updatedAt', 'date']} />,
+    },
+    {
+      key: 'location',
+      label: 'Location',
+      width: '160px',
+      render: (r) => (
+        <span className="dt-location-pill">
+          <MdLocationOn style={{ color: '#0284c7' }} />
+          {formatLocation(r.location)}
+        </span>
+      ),
+    },
+  ];
+
   return (
     <div className="page-container animate-fade-in-up">
       <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
@@ -58,154 +178,99 @@ const NgoRequests = () => {
         </button>
       </div>
 
-      {loading ? (
-        <div className="loading-container">
-          <div className="spinner"></div>
-          <p>Loading NGO requests...</p>
-        </div>
-      ) : requests.length === 0 ? (
-        <div className="glass-card">
-          <div className="empty-state">
-            <MdBusinessCenter className="empty-state-icon" />
-            <p className="empty-state-text">No NGO requests found.</p>
+      {!loading && requests.length > 0 && (
+        <div className="filter-toolbar">
+          <div className="search-box-wrapper">
+            <MdSearch className="search-icon-inside" />
+            <input
+              type="text"
+              className="search-box-input"
+              placeholder="Search requests by title, resource, NGO, or ID..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
           </div>
+          <div className="filter-pills-container">
+            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
+            {['ALL', 'OPEN', 'COMPLETED'].map((status) => (
+              <button
+                key={status}
+                className={`filter-pill-btn ${filterStatus === status ? 'active' : ''}`}
+                onClick={() => setFilterStatus(status)}
+              >
+                {status}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="grid-3">
+          {[1, 2, 3].map((n) => (
+            <div key={n} className="glass-card skeleton-card skeleton" />
+          ))}
         </div>
       ) : (
-        <div className="glass-card" style={{ padding: 0 }}>
-          {/* ── Desktop table ── */}
-          <div className="desktop-only-table">
-            <div className="table-container" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>Title</th>
-                    <th>Resource Needed</th>
-                    <th>Quantity Needed</th>
-                    <th>Quantity Received</th>
-                    <th>Progress</th>
-                    <th>Status</th>
-                    <th>Created At</th>
-                    <th>Location</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {requests.map((request) => {
-                    const needed = Number(request.quantityNeeded) || 0;
-                    const received = Number(request.quantityReceived) || 0;
-                    const percentage = needed > 0 ? Math.min(Math.round((received / needed) * 100), 100) : 0;
-                    const requestId = request.id || request._id;
-
-                    return (
-                      <tr key={requestId || Math.random()}>
-                        <td style={{ fontFamily: 'monospace', fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                          {requestId ? String(requestId) : 'N/A'}
-                        </td>
-                        <td style={{ fontWeight: 600, color: 'var(--text-primary)', minWidth: '140px', maxWidth: '220px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-                          {request.title || 'Untitled Request'}
-                        </td>
-                        <td style={{ color: 'var(--accent-cyan)', fontWeight: 500 }}>
-                          {request.resourceNeeded || 'N/A'}
-                        </td>
-                        <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                          {needed}
-                        </td>
-                        <td style={{ fontWeight: 600, color: 'var(--accent-emerald)' }}>
-                          {received}
-                        </td>
-                        <td>
-                          <div style={{ minWidth: '130px' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', marginBottom: '4px', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                              <span>{received} / {needed}</span>
-                              <span>{percentage}%</span>
-                            </div>
-                            <div className="progress-bar-container">
-                              <div
-                                className="progress-bar-fill"
-                                style={{
-                                  width: `${percentage}%`,
-                                  background: percentage >= 100
-                                    ? 'linear-gradient(90deg, #10b981, #34d399)'
-                                    : undefined
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <StatusBadge status={request.status} />
-                        </td>
-                        <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap', fontSize: '0.85rem' }}>
-                          {formatRecordDateTime(request, ['createdAt', 'updatedAt', 'date'])}
-                        </td>
-                        <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                            <MdLocationOn style={{ color: 'var(--accent-cyan)' }} />
-                            {formatLocation(request.location)}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+        <DataTable
+          columns={columns}
+          data={filteredRequests}
+          rowKey={(r, idx) => r.id || r._id || idx}
+          recordLabel="requests"
+          defaultSortKey="createdAt"
+          defaultSortDir="desc"
+          emptyState={
+            <div className="glass-card empty-state">
+              <MdBusinessCenter className="empty-state-icon" />
+              <p className="empty-state-text">
+                {requests.length === 0 ? 'No NGO requests found.' : 'No NGO requests match your filters.'}
+              </p>
             </div>
-          </div>
+          }
+          renderMobileCard={(request, idx) => {
+            const needed = Number(request.quantityNeeded) || 0;
+            const received = Number(request.quantityReceived) || 0;
+            const percentage = needed > 0 ? Math.min(Math.round((received / needed) * 100), 100) : 0;
+            const requestId = request.id || request._id;
 
-          {/* ── Mobile cards ── */}
-          <div className="mobile-only-cards" style={{ padding: '0.5rem' }}>
-            {requests.map((request) => {
-              const needed = Number(request.quantityNeeded) || 0;
-              const received = Number(request.quantityReceived) || 0;
-              const percentage = needed > 0 ? Math.min(Math.round((received / needed) * 100), 100) : 0;
-              const requestId = request.id || request._id;
+            return (
+              <div key={requestId || idx} className="admin-ngo-req-card">
+                <div className="admin-card-header">
+                  <div className="admin-card-title">{request.title || 'Untitled Request'}</div>
+                  <StatusBadge status={request.status} />
+                </div>
 
-              return (
-                <div key={requestId || Math.random()} className="admin-ngo-req-card">
-                  <div className="admin-card-header">
-                    <div className="admin-card-title">{request.title || 'Untitled Request'}</div>
-                    <StatusBadge status={request.status} />
+                <div className="admin-card-meta">
+                  <span style={{ color: '#0369a1', fontWeight: 600 }}>
+                    {request.resourceNeeded || 'Supplies'}
+                  </span>
+                  <span>
+                    <MdLocationOn style={{ color: '#0284c7' }} />
+                    {formatLocation(request.location)}
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                    <MdAccessTime style={{ color: '#0284c7' }} />
+                    {formatRecordDateTime(request, ['createdAt', 'updatedAt', 'date'])}
+                  </span>
+                  <CopyableId value={requestId} prefix="#" />
+                </div>
+
+                <div style={{ marginTop: '0.35rem' }}>
+                  <div className="ngo-req-progress-row">
+                    <span>Progress: {received} / {needed} units</span>
+                    <strong style={{ color: percentage >= 100 ? '#10b981' : 'var(--text-primary)' }}>{percentage}%</strong>
                   </div>
-
-                  <div className="admin-card-meta">
-                    <span style={{ color: 'var(--accent-ocean)', fontWeight: 600 }}>
-                      {request.resourceNeeded || 'Supplies'}
-                    </span>
-                    <span>
-                      <MdLocationOn style={{ color: 'var(--accent-cyan)' }} />
-                      {formatLocation(request.location)}
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <MdAccessTime style={{ color: 'var(--accent-ocean)' }} />
-                      {formatRecordDateTime(request, ['createdAt', 'updatedAt', 'date'])}
-                    </span>
-                    <span className="admin-card-id">
-                      ID: {requestId ? String(requestId).slice(0, 8) : 'N/A'}
-                    </span>
-                  </div>
-
-                  <div style={{ marginTop: '0.35rem' }}>
-                    <div className="ngo-req-progress-row">
-                      <span>Progress: {received} / {needed} units</span>
-                      <strong style={{ color: percentage >= 100 ? '#10b981' : 'var(--text-primary)' }}>{percentage}%</strong>
-                    </div>
-                    <div className="progress-bar-container">
-                      <div
-                        className="progress-bar-fill"
-                        style={{
-                          width: `${percentage}%`,
-                          background: percentage >= 100
-                            ? 'linear-gradient(90deg, #10b981, #34d399)'
-                            : undefined
-                        }}
-                      />
-                    </div>
+                  <div className="dt-progress-track">
+                    <div
+                      className={`dt-progress-fill ${percentage >= 100 ? 'is-complete' : ''}`}
+                      style={{ width: `${percentage}%` }}
+                    />
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+              </div>
+            );
+          }}
+        />
       )}
     </div>
   );

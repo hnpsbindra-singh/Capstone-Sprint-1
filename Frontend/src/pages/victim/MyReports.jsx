@@ -5,9 +5,9 @@ import { MdDescription, MdAddCircle, MdRefresh, MdLocationOn, MdSearch, MdDownlo
 import { getMyReports, createFloodReport } from '../../api/victimApi';
 import { getQueuedReports, syncQueuedReports } from '../../utils/offlineQueue';
 import StatusBadge from '../../components/StatusBadge';
+import DataTable, { DateTimeCell } from '../../components/DataTable';
+import { formatDateTime, getRecordTimestampMs } from '../../utils/dateUtils';
 import { useLanguage } from '../../context/LanguageContext';
-
-const PAGE_SIZE = 8;
 
 const MyReports = () => {
   const { t } = useLanguage();
@@ -17,9 +17,6 @@ const MyReports = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterSeverity, setFilterSeverity] = useState('ALL');
-  const [sortKey, setSortKey] = useState('createdAt');
-  const [sortDir, setSortDir] = useState('desc');
-  const [page, setPage] = useState(1);
   const [lastFetched, setLastFetched] = useState(null);
 
   const fetchOfflineReports = useCallback(async () => {
@@ -60,7 +57,6 @@ const MyReports = () => {
       const data = await getMyReports();
       setReports(Array.isArray(data) ? data : []);
       setLastFetched(new Date());
-      setPage(1);
     } catch (error) {
       console.error('Error fetching my reports:', error);
       toast.error('Failed to load your reports.');
@@ -138,17 +134,6 @@ const MyReports = () => {
     toast.success('CSV Report exported successfully!');
   };
 
-  const handleSort = (key) => {
-    if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    else { setSortKey(key); setSortDir('asc'); }
-    setPage(1);
-  };
-
-  const SortIcon = ({ col }) => {
-    if (sortKey !== col) return <MdUnfoldMore className="th-sort-icon" />;
-    return sortDir === 'asc' ? <MdArrowUpward className="th-sort-icon" /> : <MdArrowDownward className="th-sort-icon" />;
-  };
-
   const filtered = reports.filter(r => {
     const m = (r.title || '').toLowerCase().includes(searchTerm.toLowerCase()) || (r.description || '').toLowerCase().includes(searchTerm.toLowerCase());
     const score = Number(r.severityScore) || 0;
@@ -157,21 +142,6 @@ const MyReports = () => {
     if (filterSeverity === 'LOW') return m && score < 6;
     return m;
   });
-
-  const sorted = [...filtered].sort((a, b) => {
-    let av = sortKey === 'severityScore' ? Number(a.severityScore) || 0
-           : sortKey === 'createdAt'    ? new Date(a.createdAt || a.timestamp || 0).getTime()
-           : (a[sortKey] || '').toString().toLowerCase();
-    let bv = sortKey === 'severityScore' ? Number(b.severityScore) || 0
-           : sortKey === 'createdAt'    ? new Date(b.createdAt || b.timestamp || 0).getTime()
-           : (b[sortKey] || '').toString().toLowerCase();
-    if (av < bv) return sortDir === 'asc' ? -1 : 1;
-    if (av > bv) return sortDir === 'asc' ? 1 : -1;
-    return 0;
-  });
-
-  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
-  const paged = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const filteredReports = filtered; // for CSV export
 
@@ -300,7 +270,7 @@ const MyReports = () => {
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Severity:</span>
             {['ALL', 'CRITICAL', 'HIGH', 'LOW'].map(sev => (
-              <button key={sev} className={`filter-pill-btn ${filterSeverity === sev ? 'active' : ''}`} onClick={() => { setFilterSeverity(sev); setPage(1); }}>{sev}</button>
+              <button key={sev} className={`filter-pill-btn ${filterSeverity === sev ? 'active' : ''}`} onClick={() => setFilterSeverity(sev)}>{sev}</button>
             ))}
           </div>
         </div>
@@ -310,138 +280,153 @@ const MyReports = () => {
         <div className="grid-3">
           {[1,2,3].map(n => <div key={n} className="glass-card skeleton-card skeleton" />)}
         </div>
-      ) : sorted.length === 0 ? (
-        <div className="glass-card empty-state">
-          <MdDescription className="empty-state-icon" />
-          <div className="empty-state-text">{reports.length === 0 ? 'No Reports Found' : 'No matching reports found'}</div>
-          <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem', maxWidth: '400px', margin: '0 auto 1.5rem auto' }}>
-            {reports.length === 0 ? "You haven't submitted any flood incident reports yet." : 'Try clearing your search query or filter pills.'}
-          </p>
-          <Link to="/victim/create-report" className="btn btn-primary"><MdAddCircle /> Submit a Flood Report</Link>
-        </div>
       ) : (
-        <div className="glass-card">
-          {/* ── Desktop table (hidden on mobile) ── */}
-          <div className="desktop-only-table">
-            <div className="table-container">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th className={`th-sortable ${sortKey === 'title' ? `sort-${sortDir}` : ''}`} onClick={() => handleSort('title')}>
-                      Title <SortIcon col="title" />
-                    </th>
-                    <th>Description</th>
-                    <th className={`th-sortable ${sortKey === 'severityScore' ? `sort-${sortDir}` : ''}`} onClick={() => handleSort('severityScore')}>
-                      Severity <SortIcon col="severityScore" />
-                    </th>
-                    <th>Location (Lat, Lng)</th>
-                    <th className={`th-sortable ${sortKey === 'status' ? `sort-${sortDir}` : ''}`} onClick={() => handleSort('status')}>
-                      Status <SortIcon col="status" />
-                    </th>
-                    <th className={`th-sortable ${sortKey === 'createdAt' ? `sort-${sortDir}` : ''}`} onClick={() => handleSort('createdAt')}>
-                      Submitted At <SortIcon col="createdAt" />
-                    </th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paged.map((report, idx) => {
-                    const score = Number(report.severityScore) || 0;
-                    const sStyle = getSeverityStyle(score);
-                    return (
-                      <tr key={report.id || idx}>
-                        <td style={{ fontWeight: 700, color: 'var(--text-primary)', minWidth: '140px', maxWidth: '200px', wordBreak: 'break-word' }}>
-                          {report.title || 'Untitled Report'}
-                        </td>
-                        <td className="td-description">
-                          <div style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
-                            {report.description || 'N/A'}
-                          </div>
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '4px 12px', borderRadius: '12px', fontWeight: 700, fontSize: '0.85rem', color: sStyle.color, backgroundColor: sStyle.background, border: sStyle.border }}>
-                            {score.toFixed(1)}
-                          </span>
-                        </td>
-                        <td style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                            <MdLocationOn style={{ color: 'var(--accent-ocean)' }} />{formatReportLocation(report)}
-                          </div>
-                        </td>
-                        <td><StatusBadge status={report.status || (score >= 8 ? 'CRITICAL' : score >= 6 ? 'HIGH' : 'REPORTED')} /></td>
-                        <td style={{ fontSize: '0.85rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{formatDate(report.createdAt || report.timestamp)}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <Link 
-                            to={`/victim/report-analysis?id=${report.id || report._id}`} 
-                            state={{ report }}
-                            className="btn btn-secondary btn-sm"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.78rem', padding: '4px 10px' }}
-                            title="View AI Severity Analysis"
-                          >
-                            <MdAnalytics style={{ color: 'var(--accent-ocean)' }} /> Analysis
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* ── Mobile card layout (hidden on desktop) ── */}
-          <div className="mobile-only-cards" style={{ padding: '0.25rem' }}>
-            {paged.map((report, idx) => {
-              const score = Number(report.severityScore) || 0;
-              const sStyle = getSeverityStyle(score);
-              return (
-                <div key={report.id || idx} className="mobile-report-card">
-                  <div className="mobile-report-card-header">
-                    <div className="mobile-report-card-title">
-                      {report.title || 'Untitled Report'}
-                    </div>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '3px 10px', borderRadius: '12px', fontWeight: 700, fontSize: '0.8125rem', color: sStyle.color, backgroundColor: sStyle.background, border: sStyle.border, flexShrink: 0 }}>
-                      {score.toFixed(1)}
-                    </span>
-                  </div>
-                  {report.description && (
-                    <p className="mobile-report-card-desc">
-                      {report.description.length > 100 ? report.description.slice(0, 100) + '…' : report.description}
-                    </p>
-                  )}
-                  <div className="mobile-report-card-meta">
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                      <MdLocationOn style={{ color: 'var(--accent-ocean)', fontSize: '0.875rem' }} />
-                      {formatReportLocation(report)}
-                    </span>
-                    <span>{formatDate(report.createdAt || report.timestamp)}</span>
-                  </div>
-                  <div className="mobile-report-card-footer">
-                    <StatusBadge status={report.status || (score >= 8 ? 'CRITICAL' : score >= 6 ? 'HIGH' : 'REPORTED')} />
-                    <Link 
-                      to={`/victim/report-analysis?id=${report.id || report._id}`} 
-                      state={{ report }}
-                      className="btn btn-secondary btn-sm"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.8rem', padding: '5px 12px' }}
-                    >
-                      <MdAnalytics style={{ color: 'var(--accent-ocean)' }} /> View Analysis
-                    </Link>
-                  </div>
+        <DataTable
+          columns={[
+            {
+              key: 'title',
+              label: 'Incident',
+              sortable: true,
+              sortValue: (r) => r.title || '',
+              minWidth: '185px',
+              render: (r) => (
+                <span className="dt-cell-primary">{r.title || 'Untitled Report'}</span>
+              ),
+            },
+            {
+              key: 'description',
+              label: 'Description',
+              minWidth: '220px',
+              render: (r) => (
+                <div className="dt-desc-clamp" title={r.description || 'N/A'}>
+                  {r.description || 'N/A'}
                 </div>
-              );
-            })}
-          </div>
-
-          {totalPages > 1 && (
-            <div className="pagination-bar">
-              <button className="page-btn" disabled={page === 1} onClick={() => setPage(p => p - 1)}>‹</button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-                <button key={p} className={`page-btn ${p === page ? 'active' : ''}`} onClick={() => setPage(p)}>{p}</button>
-              ))}
-              <button className="page-btn" disabled={page === totalPages} onClick={() => setPage(p => p + 1)}>›</button>
+              ),
+            },
+            {
+              key: 'severityScore',
+              label: 'Severity',
+              sortable: true,
+              sortValue: (r) => Number(r.severityScore) || 0,
+              width: '105px',
+              render: (r) => {
+                const score = Number(r.severityScore) || 0;
+                const sStyle = getSeverityStyle(score);
+                return (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '3px 10px', borderRadius: '9999px', fontWeight: 700, fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums', color: sStyle.color, backgroundColor: sStyle.background, border: sStyle.border }}>
+                    {score.toFixed(1)}
+                  </span>
+                );
+              },
+            },
+            {
+              key: 'location',
+              label: 'Location',
+              width: '165px',
+              render: (r) => (
+                <span className="dt-location-pill">
+                  <MdLocationOn style={{ color: '#0284c7' }} />
+                  {formatReportLocation(r)}
+                </span>
+              ),
+            },
+            {
+              key: 'status',
+              label: 'Status',
+              sortable: true,
+              sortValue: (r) => {
+                const score = Number(r.severityScore) || 0;
+                return r.status || (score >= 8 ? 'CRITICAL' : score >= 6 ? 'HIGH' : 'REPORTED');
+              },
+              width: '125px',
+              render: (r) => {
+                const score = Number(r.severityScore) || 0;
+                return <StatusBadge status={r.status || (score >= 8 ? 'CRITICAL' : score >= 6 ? 'HIGH' : 'REPORTED')} />;
+              },
+            },
+            {
+              key: 'createdAt',
+              label: 'Submitted At',
+              sortable: true,
+              defaultDir: 'desc',
+              sortValue: (r) => getRecordTimestampMs(r, ['createdAt', 'timestamp', 'date']),
+              width: '145px',
+              render: (r) => <DateTimeCell record={r} keys={['createdAt', 'timestamp', 'date']} />,
+            },
+            {
+              key: 'action',
+              label: 'Actions',
+              align: 'right',
+              width: '115px',
+              render: (report) => (
+                <div className="dt-action-group">
+                  <Link
+                    to={`/victim/report-analysis?id=${report.id || report._id}`}
+                    state={{ report }}
+                    className="dt-action-btn"
+                    title="View AI Severity Analysis"
+                  >
+                    <MdAnalytics style={{ color: '#0284c7' }} /> Analysis
+                  </Link>
+                </div>
+              ),
+            },
+          ]}
+          data={filtered}
+          rowKey={(r, idx) => r.id || r._id || idx}
+          recordLabel="reports"
+          defaultSortKey="createdAt"
+          defaultSortDir="desc"
+          defaultPageSize={8}
+          emptyState={
+            <div className="glass-card empty-state">
+              <MdDescription className="empty-state-icon" />
+              <div className="empty-state-text">{reports.length === 0 ? 'No Reports Found' : 'No matching reports found'}</div>
+              <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem', maxWidth: '400px', margin: '0 auto 1.5rem auto' }}>
+                {reports.length === 0 ? "You haven't submitted any flood incident reports yet." : 'Try clearing your search query or filter pills.'}
+              </p>
+              <Link to="/victim/create-report" className="btn btn-primary"><MdAddCircle /> Submit a Flood Report</Link>
             </div>
-          )}
-        </div>
+          }
+          renderMobileCard={(report, idx) => {
+            const score = Number(report.severityScore) || 0;
+            const sStyle = getSeverityStyle(score);
+            return (
+              <div key={report.id || report._id || idx} className="mobile-report-card">
+                <div className="mobile-report-card-header">
+                  <div className="mobile-report-card-title">
+                    {report.title || 'Untitled Report'}
+                  </div>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '3px 10px', borderRadius: '12px', fontWeight: 700, fontSize: '0.8125rem', color: sStyle.color, backgroundColor: sStyle.background, border: sStyle.border, flexShrink: 0 }}>
+                    {score.toFixed(1)}
+                  </span>
+                </div>
+                {report.description && (
+                  <p className="mobile-report-card-desc">
+                    {report.description.length > 100 ? report.description.slice(0, 100) + '…' : report.description}
+                  </p>
+                )}
+                <div className="mobile-report-card-meta">
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                    <MdLocationOn style={{ color: '#0284c7', fontSize: '0.875rem' }} />
+                    {formatReportLocation(report)}
+                  </span>
+                  <span>{formatDateTime(report.createdAt || report.timestamp, report.id || report._id)}</span>
+                </div>
+                <div className="mobile-report-card-footer">
+                  <StatusBadge status={report.status || (score >= 8 ? 'CRITICAL' : score >= 6 ? 'HIGH' : 'REPORTED')} />
+                  <Link
+                    to={`/victim/report-analysis?id=${report.id || report._id}`}
+                    state={{ report }}
+                    className="dt-action-btn"
+                  >
+                    <MdAnalytics style={{ color: '#0284c7' }} /> View Analysis
+                  </Link>
+                </div>
+              </div>
+            );
+          }}
+        />
       )}
     </div>
   );
