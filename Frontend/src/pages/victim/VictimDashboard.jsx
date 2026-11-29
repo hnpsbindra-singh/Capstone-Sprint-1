@@ -133,26 +133,8 @@ const VictimDashboard = () => {
         />
       </div>
 
-      {/* Heatmap Section */}
-      <div className="glass-card" style={{ marginBottom: '2rem' }}>
-        <div className="heatmap-section-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <MdMap style={{ fontSize: '1.5rem', color: 'var(--accent-blue)' }} />
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Live Flood Risk Heatmap</h2>
-          </div>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Showing {activeZones} monitored zones
-          </span>
-        </div>
-        <HeatmapView
-          data={heatmapData}
-          role="VICTIM"
-          onDonateInZone={(zone) => navigate('/donor/browse-requests', { state: { filterZone: zone } })}
-        />
-      </div>
-
       {/* Recent Reports Section */}
-      <div className="glass-card">
+      <div className="glass-card" style={{ marginBottom: '2rem' }}>
         <div className="recent-reports-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <MdDescription style={{ fontSize: '1.5rem', color: 'var(--accent-blue)' }} />
@@ -238,6 +220,24 @@ const VictimDashboard = () => {
             })}
           </div>
         )}
+      </div>
+
+      {/* Heatmap Section (last) */}
+      <div className="glass-card">
+        <div className="heatmap-section-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <MdMap style={{ fontSize: '1.5rem', color: 'var(--accent-blue)' }} />
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Live Flood Risk Heatmap</h2>
+          </div>
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            Showing {activeZones} monitored zones
+          </span>
+        </div>
+        <HeatmapView
+          data={heatmapData}
+          role="VICTIM"
+          onDonateInZone={(zone) => navigate('/donor/browse-requests', { state: { filterZone: zone } })}
+        />
       </div>
 
       {/* Floating Action Button (FAB) for Instant Reporting */}

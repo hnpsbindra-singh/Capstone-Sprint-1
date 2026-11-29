@@ -144,51 +144,8 @@ const DonorDashboard = () => {
             />
           </div>
 
-          {/* Heatmap Section */}
-          <div className="glass-card" style={{ marginBottom: '2rem' }}>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: '1rem',
-                flexWrap: 'wrap',
-                gap: '0.5rem'
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <div
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '10px',
-                    background: 'rgba(59, 130, 246, 0.15)',
-                    color: 'var(--accent-blue)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.25rem'
-                  }}
-                >
-                  <MdMap />
-                </div>
-                <div>
-                  <h2 style={{ fontSize: '1.125rem', fontWeight: 700 }}>Flood Risk Heatmap</h2>
-                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                    Real-time visualization of flood severity and distress signals
-                  </p>
-                </div>
-              </div>
-            </div>
-            <HeatmapView
-              data={heatmapData}
-              role="DONOR"
-              onDonateInZone={(zone) => navigate('/donor/browse-requests', { state: { filterZone: zone } })}
-            />
-          </div>
-
           {/* Recent Donations List Section */}
-          <div className="glass-card">
+          <div className="glass-card" style={{ marginBottom: '2rem' }}>
             <div
               className="section-header-row"
               style={{
@@ -276,6 +233,49 @@ const DonorDashboard = () => {
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Heatmap Section (last) */}
+          <div className="glass-card">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: '1rem',
+                flexWrap: 'wrap',
+                gap: '0.5rem'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '10px',
+                    background: 'rgba(59, 130, 246, 0.15)',
+                    color: 'var(--accent-blue)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '1.25rem'
+                  }}
+                >
+                  <MdMap />
+                </div>
+                <div>
+                  <h2 style={{ fontSize: '1.125rem', fontWeight: 700 }}>Flood Risk Heatmap</h2>
+                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
+                    Real-time visualization of flood severity and distress signals
+                  </p>
+                </div>
+              </div>
+            </div>
+            <HeatmapView
+              data={heatmapData}
+              role="DONOR"
+              onDonateInZone={(zone) => navigate('/donor/browse-requests', { state: { filterZone: zone } })}
+            />
           </div>
         </>
       )}

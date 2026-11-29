@@ -141,19 +141,6 @@ const NgoDashboard = () => {
         />
       </div>
 
-      {/* Heatmap Section */}
-      <div className="glass-card" style={{ marginBottom: '2rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-          <MdMap style={{ fontSize: '1.5rem', color: 'var(--accent-blue)' }} />
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Disaster Risk Heatmap</h2>
-        </div>
-        <HeatmapView
-          data={heatmapData}
-          role="NGO"
-          onRequestFromZone={(zone) => navigate('/ngo/create-request', { state: { fromHeatmap: zone } })}
-        />
-      </div>
-
       {/* Latest Requests Overview */}
       <div style={{ marginBottom: '2rem' }}>
         <div className="ngo-recent-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
@@ -220,6 +207,19 @@ const NgoDashboard = () => {
             })}
           </div>
         )}
+      </div>
+
+      {/* Heatmap Section (last) */}
+      <div className="glass-card">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+          <MdMap style={{ fontSize: '1.5rem', color: 'var(--accent-blue)' }} />
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 700 }}>Disaster Risk Heatmap</h2>
+        </div>
+        <HeatmapView
+          data={heatmapData}
+          role="NGO"
+          onRequestFromZone={(zone) => navigate('/ngo/create-request', { state: { fromHeatmap: zone } })}
+        />
       </div>
     </div>
   );

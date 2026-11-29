@@ -127,21 +127,8 @@ const AdminDashboard = () => {
       {/* Visual Analytics Charts Section */}
       <AnalyticsDashboard reports={reports} donations={donations} />
 
-      {/* Heatmap Section */}
-      <div className="glass-card" style={{ marginBottom: '2rem' }}>
-        <div className="section-header-row admin-heatmap-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
-            <MdMap style={{ color: 'var(--accent-blue)' }} /> Real-Time Hazard & Risk Heatmap
-          </h2>
-          <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
-            {heatmap.length} Active Zone{heatmap.length !== 1 ? 's' : ''}
-          </span>
-        </div>
-        <HeatmapView data={heatmap} />
-      </div>
-
       {/* Recent Activity Section */}
-      <div className="glass-card">
+      <div className="glass-card" style={{ marginBottom: '2rem' }}>
         <div className="section-header-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <h2 style={{ fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
             <MdWarning style={{ color: '#ef4444' }} /> Recent Activity (Last 5 Flood Reports)
@@ -244,6 +231,19 @@ const AdminDashboard = () => {
             })}
           </div>
         )}
+      </div>
+
+      {/* Heatmap Section (last) */}
+      <div className="glass-card">
+        <div className="section-header-row admin-heatmap-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
+            <MdMap style={{ color: 'var(--accent-blue)' }} /> Real-Time Hazard & Risk Heatmap
+          </h2>
+          <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>
+            {heatmap.length} Active Zone{heatmap.length !== 1 ? 's' : ''}
+          </span>
+        </div>
+        <HeatmapView data={heatmap} />
       </div>
     </div>
   );
