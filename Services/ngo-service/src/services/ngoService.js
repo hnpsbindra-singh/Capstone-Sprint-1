@@ -96,6 +96,66 @@ class NgoService {
   }
 
   /**
+   * Increase quantityNeeded for an NGO request (reopens COMPLETED requests to OPEN)
+   */
+  async increaseRequirement(requestId, ngoId, { additionalQuantity, quantityNeeded } = {}) {
+    const ngoRequest = await NgoRequest.findById(requestId);
+    if (!ngoRequest) {
+      const err = new Error('NGO Request not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (ngoRequest.ngoId !== ngoId) {
+      const err = new Error('Invalid Access: You do not own this request');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const currentNeeded = Number(ngoRequest.quantityNeeded) || 0;
+    const currentReceived = Number(ngoRequest.quantityReceived) || 0;
+
+    let nextNeeded;
+    const hasAdditional = additionalQuantity !== undefined && additionalQuantity !== null && additionalQuantity !== '';
+    const hasTarget = quantityNeeded !== undefined && quantityNeeded !== null && quantityNeeded !== '';
+
+    if (hasAdditional) {
+      const addVal = Number(additionalQuantity);
+      if (!Number.isInteger(addVal) || addVal <= 0) {
+        const err = new Error('Additional quantity must be a positive whole number');
+        err.statusCode = 400;
+        throw err;
+      }
+      nextNeeded = currentNeeded + addVal;
+    } else if (hasTarget) {
+      const targetVal = Number(quantityNeeded);
+      if (!Number.isInteger(targetVal) || targetVal <= currentNeeded) {
+        const err = new Error(`New requirement must be a whole number greater than current requirement (${currentNeeded})`);
+        err.statusCode = 400;
+        throw err;
+      }
+      nextNeeded = targetVal;
+    } else {
+      const err = new Error('Please specify additionalQuantity or a higher quantityNeeded');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (nextNeeded <= currentReceived) {
+      const err = new Error(`New requirement must exceed already received units (${currentReceived})`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    ngoRequest.quantityNeeded = nextNeeded;
+    if (currentReceived < nextNeeded) {
+      ngoRequest.status = 'OPEN';
+    }
+
+    return ngoRequest.save();
+  }
+
+  /**
    * Get all requests created by the authenticated NGO (newest first)
    */
   async getMyRequests(ngoId) {

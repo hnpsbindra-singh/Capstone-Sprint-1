@@ -10,6 +10,15 @@ class NgoController {
     }
   }
 
+  async increaseRequirement(req, res, next) {
+    try {
+      const updated = await ngoService.increaseRequirement(req.params.id, req.user.username, req.body);
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async getMyRequests(req, res, next) {
     try {
       const requests = await ngoService.getMyRequests(req.user.username);

@@ -7,6 +7,7 @@ const ngoOnly = [authMiddleware, requireRole('NGO')];
 
 // Authenticated NGO endpoints
 router.post('/request', ...ngoOnly, (req, res, next) => ngoController.createRequest(req, res, next));
+router.put('/requests/:id/requirement', ...ngoOnly, (req, res, next) => ngoController.increaseRequirement(req, res, next));
 router.get('/my-requests', ...ngoOnly, (req, res, next) => ngoController.getMyRequests(req, res, next));
 router.get('/available-donations', ...ngoOnly, (req, res, next) => ngoController.getAvailableDonations(req, res, next));
 router.post('/accept/:id', ...ngoOnly, (req, res, next) => ngoController.acceptDonation(req, res, next));

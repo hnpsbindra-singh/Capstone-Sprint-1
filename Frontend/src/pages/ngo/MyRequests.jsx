@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { getMyRequests } from '../../api/ngoApi';
+import { getMyRequests, increaseRequestRequirement } from '../../api/ngoApi';
 import StatusBadge from '../../components/StatusBadge';
 import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
-import { MdInventory, MdAddCircle, MdRefresh, MdLocationOn, MdEmail, MdAccessTime, MdSearch, MdClose } from 'react-icons/md';
+import { MdInventory, MdAddCircle, MdRefresh, MdLocationOn, MdEmail, MdAccessTime, MdSearch, MdClose, MdTrendingUp, MdInfo } from 'react-icons/md';
 
 const MyRequests = () => {
   const navigate = useNavigate();
@@ -16,6 +16,11 @@ const MyRequests = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [lastFetched, setLastFetched] = useState(null);
+
+  // Increase requirement modal state
+  const [editingRequest, setEditingRequest] = useState(null);
+  const [additionalQty, setAdditionalQty] = useState('50');
+  const [updatingReq, setUpdatingReq] = useState(false);
 
   const fetchRequests = async () => {
     setLoading(true);
@@ -34,6 +39,53 @@ const MyRequests = () => {
   useEffect(() => {
     fetchRequests();
   }, [getUserId]);
+
+  useEffect(() => {
+    if (!editingRequest) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !updatingReq) setEditingRequest(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [editingRequest, updatingReq]);
+
+  const openIncreaseModal = (req) => {
+    setEditingRequest(req);
+    setAdditionalQty('50');
+  };
+
+  const handleIncreaseSubmit = async (e) => {
+    e.preventDefault();
+    if (!editingRequest) return;
+    const parsedAdd = Number(additionalQty);
+    if (!Number.isInteger(parsedAdd) || parsedAdd <= 0) {
+      toast.error('Please enter a positive whole number of additional units.');
+      return;
+    }
+
+    const reqId = editingRequest.id || editingRequest._id;
+    try {
+      setUpdatingReq(true);
+      const updated = await increaseRequestRequirement(reqId, { additionalQuantity: parsedAdd });
+      setRequests((prev) =>
+        prev.map((item) => ((item.id || item._id) === reqId ? { ...item, ...updated } : item))
+      );
+      toast.success(
+        `Requirement increased to ${updated.quantityNeeded} units — request is now OPEN for donors.`
+      );
+      setEditingRequest(null);
+    } catch (err) {
+      console.error('Error increasing requirement:', err);
+      toast.error(err.response?.data?.message || err.response?.data?.error || 'Failed to update requirement');
+    } finally {
+      setUpdatingReq(false);
+    }
+  };
 
   const formatRelative = (date) => {
     if (!date) return '';
@@ -192,6 +244,7 @@ const MyRequests = () => {
             const needed = req.quantityNeeded || 1;
             const received = req.quantityReceived || 0;
             const percentage = Math.min(100, Math.round((received / needed) * 100));
+            const isFulfilled = received >= needed || (req.status || '').toUpperCase() === 'COMPLETED';
 
             return (
               <div key={req.id || req._id} className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
@@ -259,12 +312,213 @@ const MyRequests = () => {
                       }}
                     />
                   </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => openIncreaseModal(req)}
+                      style={{ display: 'inline-flex', alignItems: 'center', gap: '0.375rem' }}
+                    >
+                      <MdTrendingUp style={{ color: '#0284c7' }} />
+                      {isFulfilled ? 'Reopen & Increase Qty' : 'Increase Requirement'}
+                    </button>
+                  </div>
                 </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {/* ── Increase Requirement Modal ── */}
+      {editingRequest && (() => {
+        const currentNeeded = Number(editingRequest.quantityNeeded) || 0;
+        const currentReceived = Number(editingRequest.quantityReceived) || 0;
+        const parsedAdd = Number.isInteger(Number(additionalQty)) && Number(additionalQty) > 0 ? Number(additionalQty) : 0;
+        const projectedTotal = currentNeeded + parsedAdd;
+        const projectedRemaining = Math.max(0, projectedTotal - currentReceived);
+        const isCurrentlyFulfilled = currentReceived >= currentNeeded || (editingRequest.status || '').toUpperCase() === 'COMPLETED';
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="increase-req-title"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(15,23,42,0.55)',
+              backdropFilter: 'blur(6px)',
+              zIndex: 2100,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '1rem',
+            }}
+            onClick={() => !updatingReq && setEditingRequest(null)}
+          >
+            <div
+              className="delivery-modal-inner"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                background: '#ffffff',
+                borderRadius: 'var(--radius-xl)',
+                border: '1px solid var(--border-subtle)',
+                padding: '1.75rem',
+                width: '100%',
+                maxWidth: '480px',
+                maxHeight: '90vh',
+                overflowY: 'auto',
+                boxShadow: '0 24px 64px rgba(15,23,42,0.22)',
+                position: 'relative',
+                animation: 'fadeInScale 0.2s ease',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => !updatingReq && setEditingRequest(null)}
+                aria-label="Close increase requirement modal"
+                className="modal-close-btn"
+              >
+                <MdClose />
+              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
+                <div
+                  style={{
+                    width: '44px',
+                    height: '44px',
+                    borderRadius: '12px',
+                    background: 'rgba(2, 132, 199, 0.1)',
+                    color: '#0284c7',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '1.35rem',
+                    flexShrink: 0,
+                  }}
+                >
+                  <MdTrendingUp />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <h2 id="increase-req-title" style={{ fontSize: '1.125rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '2px' }}>
+                    {isCurrentlyFulfilled ? 'Reopen & Increase Requirement' : 'Increase Supply Requirement'}
+                  </h2>
+                  <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 600, wordBreak: 'break-word' }}>
+                    {editingRequest.title} &middot; {editingRequest.resourceNeeded}
+                  </p>
+                </div>
+              </div>
+
+              {isCurrentlyFulfilled && (
+                <div
+                  style={{
+                    background: '#f0f9ff',
+                    border: '1px solid #bae6fd',
+                    borderRadius: '10px',
+                    padding: '0.75rem 0.875rem',
+                    marginBottom: '1rem',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.5rem',
+                    fontSize: '0.8rem',
+                    color: '#0369a1',
+                    lineHeight: 1.45,
+                  }}
+                >
+                  <MdInfo style={{ fontSize: '1.1rem', flexShrink: 0, marginTop: '1px' }} />
+                  <span>
+                    This request is currently marked <strong>COMPLETED</strong>. Increasing the requirement will automatically reopen it to donors.
+                  </span>
+                </div>
+              )}
+
+              <form onSubmit={handleIncreaseSubmit}>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="additional-qty-input">
+                    Additional Units Needed
+                  </label>
+                  <input
+                    id="additional-qty-input"
+                    type="number"
+                    min="1"
+                    step="1"
+                    className="form-input"
+                    value={additionalQty}
+                    onChange={(e) => setAdditionalQty(e.target.value)}
+                    placeholder="Enter extra units required"
+                    autoFocus
+                    required
+                  />
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.625rem' }}>
+                    {[10, 25, 50, 100, 250].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        className={`filter-pill-btn ${Number(additionalQty) === preset ? 'active' : ''}`}
+                        onClick={() => setAdditionalQty(String(preset))}
+                      >
+                        +{preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Live summary strip */}
+                <div
+                  style={{
+                    background: '#f8fafc',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: '10px',
+                    padding: '0.875rem 1rem',
+                    marginBottom: '1.5rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.4rem',
+                    fontSize: '0.825rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Received so far</span>
+                    <strong style={{ color: 'var(--text-primary)' }}>{currentReceived} units</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Current requirement</span>
+                    <strong style={{ color: 'var(--text-primary)' }}>{currentNeeded} units</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '0.4rem', borderTop: '1px solid var(--border-subtle)' }}>
+                    <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>New total requirement</span>
+                    <strong style={{ color: '#0284c7' }}>{projectedTotal} units</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Open for new donations</span>
+                    <strong style={{ color: '#16a34a' }}>{projectedRemaining} units remaining</strong>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={updatingReq}
+                    onClick={() => setEditingRequest(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={updatingReq || parsedAdd <= 0}
+                  >
+                    {updatingReq ? 'Updating...' : isCurrentlyFulfilled ? 'Reopen & Increase' : 'Update Requirement'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

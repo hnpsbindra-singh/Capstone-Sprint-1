@@ -10,6 +10,11 @@ export const createRequest = async (ngoId, requestData) => {
   return response.data;
 };
 
+export const increaseRequestRequirement = async (requestId, payload) => {
+  const response = await API.put(`/api/ngo/requests/${requestId}/requirement`, payload);
+  return response.data;
+};
+
 export const getAvailableDonations = async () => {
   const response = await API.get('/api/ngo/available-donations');
   return response.data;
