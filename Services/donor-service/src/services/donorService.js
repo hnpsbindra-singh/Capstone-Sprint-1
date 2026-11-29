@@ -107,6 +107,12 @@ class DonorService {
       throw err;
     }
 
+    if (!['ACCEPTED', 'DISPATCHED'].includes(donation.status)) {
+      const err = new Error('Donation must be accepted by the NGO before dispatching supplies');
+      err.statusCode = 400;
+      throw err;
+    }
+
     donation.status = 'DISPATCHED';
     donation.trackingNumber = trackingNumber?.trim() || '';
     donation.deliveryMethod = deliveryMethod || 'COURIER';

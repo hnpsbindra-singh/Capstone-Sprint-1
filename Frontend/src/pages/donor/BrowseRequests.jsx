@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import {
   MdVolunteerActivism, MdInventory, MdClose, MdSearch, MdRefresh,
   MdAccessTime, MdLocalShipping, MdCheckCircle, MdFireTruck, MdOpenInNew,
-  MdLocationOn, MdEmail, MdPhone, MdCelebration, MdDoneAll, MdInfo, MdWarning, MdMap
+  MdLocationOn, MdEmail, MdPhone, MdCelebration, MdDoneAll, MdInfo, MdWarning, MdMap, MdVpnKey
 } from 'react-icons/md';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatDateTime, formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
@@ -128,14 +128,25 @@ const BrowseRequests = () => {
       const res = await donate(ngoRequestId, { itemName: itemName.trim(), quantity: parsedQty });
       
       // Store confirmed donation details for the on-screen receipt modal
-      setConfirmedDonation({
+      const donationRecord = {
+        ...res,
+        id: res?.id || res?._id || res?.donationId || '',
         itemName: itemName.trim(),
         quantity: parsedQty,
+        status: res?.status || 'PENDING',
         donatedAt: res?.donatedAt || res?.createdAt || Date.now(),
-        ngoTitle: selectedRequest.title || 'NGO Relief Operation',
-        deliveryAddress: selectedRequest.deliveryAddress || res?.ngoDeliveryAddress || 'Designated Regional Relief Hub',
-        contactEmail: selectedRequest.contactEmail || res?.ngoContactEmail || selectedRequest.ngoId || 'support@resqflow.org',
-        contactPhone: selectedRequest.contactPhone || res?.ngoContactPhone || ''
+        ngoTitle: selectedRequest.title || res?.ngoTitle || 'NGO Relief Operation',
+        ngoDeliveryAddress: selectedRequest.deliveryAddress || res?.ngoDeliveryAddress || 'Designated Regional Relief Hub',
+        ngoContactEmail: selectedRequest.contactEmail || res?.ngoContactEmail || selectedRequest.ngoId || 'support@resqflow.org',
+        ngoContactPhone: selectedRequest.contactPhone || res?.ngoContactPhone || '',
+      };
+
+      setConfirmedDonation({
+        ...donationRecord,
+        deliveryAddress: donationRecord.ngoDeliveryAddress,
+        contactEmail: donationRecord.ngoContactEmail,
+        contactPhone: donationRecord.ngoContactPhone,
+        donationRecord,
       });
 
       toast.success('Donation submitted! Delivery instructions displayed below.');
@@ -712,29 +723,40 @@ const BrowseRequests = () => {
             </div>
 
             {/* Delivery Instructions Box */}
-            <div style={{ background: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '12px', padding: '1.25rem', marginBottom: '1.25rem' }}>
-              <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#166534', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.4rem' }}>
-                <MdLocationOn style={{ fontSize: '1.2rem', color: '#15803d' }} /> Where to Send / Drop-off Supplies:
+            <div style={{ background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.125rem', marginBottom: '1rem' }}>
+              <div style={{ fontSize: '0.825rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.5rem' }}>
+                <MdLocationOn style={{ fontSize: '1.15rem', color: '#16a34a' }} /> Drop-off / Shipping Address
               </div>
-              <div style={{ fontSize: '0.95rem', color: '#14532d', fontWeight: 700, lineHeight: 1.45, background: '#ffffff', padding: '0.75rem', borderRadius: '8px', border: '1px solid #bbf7d0', marginBottom: '0.75rem' }}>
+              <div style={{ fontSize: '0.9rem', color: 'var(--text-primary)', fontWeight: 700, lineHeight: 1.45, background: '#ffffff', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '0.875rem' }}>
                 {confirmedDonation.deliveryAddress}
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', color: '#166534' }}>
-                <div><strong>Target Initiative:</strong> {confirmedDonation.ngoTitle}</div>
-                <div><strong>Donated At:</strong> {formatDateTime(confirmedDonation.donatedAt)}</div>
-                <div><strong>NGO Email:</strong> <a href={`mailto:${confirmedDonation.contactEmail}`} style={{ color: '#0284c7', fontWeight: 600 }}>{confirmedDonation.contactEmail}</a></div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                <div><span style={{ color: 'var(--text-muted)' }}>Target Initiative:</span> <strong style={{ color: 'var(--text-primary)' }}>{confirmedDonation.ngoTitle}</strong></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>Donated At:</span> <strong style={{ color: 'var(--text-primary)' }}>{formatDateTime(confirmedDonation.donatedAt)}</strong></div>
+                <div><span style={{ color: 'var(--text-muted)' }}>NGO Email:</span> <a href={`mailto:${confirmedDonation.contactEmail}`} style={{ color: '#0284c7', fontWeight: 600 }}>{confirmedDonation.contactEmail}</a></div>
                 {confirmedDonation.contactPhone && (
-                  <div><strong>NGO Phone:</strong> {confirmedDonation.contactPhone}</div>
+                  <div><span style={{ color: 'var(--text-muted)' }}>NGO Phone:</span> <strong style={{ color: 'var(--text-primary)' }}>{confirmedDonation.contactPhone}</strong></div>
                 )}
               </div>
             </div>
 
+            {confirmedDonation.verificationCode && (
+              <div style={{ background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.875rem 1rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  <MdVpnKey style={{ color: '#0284c7' }} /> Delivery Handoff PIN
+                </div>
+                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 800, fontSize: '1.1rem', letterSpacing: '3px', color: 'var(--text-primary)', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '4px 10px' }}>
+                  {confirmedDonation.verificationCode}
+                </span>
+              </div>
+            )}
+
             {/* Email notification notice */}
-            <div style={{ background: 'rgba(2,132,199,0.06)', border: '1px solid rgba(2,132,199,0.2)', borderRadius: '8px', padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.5rem' }}>
-              <MdEmail style={{ color: 'var(--accent-ocean)', fontSize: '1.25rem', flexShrink: 0 }} />
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-                A confirmation email containing these delivery instructions has also been sent to your inbox.
+            <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '8px', padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.5rem' }}>
+              <MdEmail style={{ color: '#0284c7', fontSize: '1.15rem', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.8rem', color: '#0369a1', lineHeight: 1.4 }}>
+                A confirmation email containing these delivery instructions has been sent to your inbox.
               </span>
             </div>
 
@@ -753,11 +775,17 @@ const BrowseRequests = () => {
                 className="btn btn-primary"
                 style={{ flex: 1.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
                 onClick={() => {
+                  const targetId = confirmedDonation.id;
+                  const statePayload = confirmedDonation.donationRecord;
                   setConfirmedDonation(null);
-                  navigate('/donor/my-donations');
+                  if (targetId) {
+                    navigate(`/donor/donation-details?id=${targetId}`, { state: { donation: statePayload } });
+                  } else {
+                    navigate('/donor/my-donations');
+                  }
                 }}
               >
-                <MdDoneAll /> View My Donations
+                <MdDoneAll /> {confirmedDonation.id ? 'View Donation Details' : 'View My Donations'}
               </button>
             </div>
           </div>

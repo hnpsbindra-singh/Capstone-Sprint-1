@@ -561,8 +561,8 @@ const LandingPage = () => {
                   <li><MdCheck className="rp-check-icon" /> Guaranteed direct receipt into camp inventory</li>
                 </ul>
               </div>
-              <Link to="/register?role=DONOR" className="rp-btn rp-btn-primary">
-                Join as Relief Donor <MdArrowForward />
+              <Link to="/register" className="rp-btn rp-btn-primary">
+                Join as Community User <MdArrowForward />
               </Link>
             </div>
 
@@ -626,20 +626,20 @@ const LandingPage = () => {
             </div>
 
             <div className="rp-footer-col">
-              <h4>Stranded Citizens</h4>
+              <h4>Community Users</h4>
               <ul>
-                <li><Link to="/register?role=VICTIM">Submit Emergency SOS</Link></li>
-                <li><Link to="/login">Citizen Login</Link></li>
+                <li><Link to="/register">Register as User</Link></li>
+                <li><Link to="/login">User Portal Login</Link></li>
                 <li><a href="tel:112">National Police & Rescue (112)</a></li>
                 <li><a href="tel:108">Ambulance Service (108)</a></li>
               </ul>
             </div>
 
             <div className="rp-footer-col">
-              <h4>Relief Donors</h4>
+              <h4>Relief Contributions</h4>
               <ul>
-                <li><Link to="/register?role=DONOR">Pledge Relief Supplies</Link></li>
-                <li><Link to="/login">Donor Portal Login</Link></li>
+                <li><Link to="/register">Pledge Relief Supplies</Link></li>
+                <li><Link to="/login">Track Donations</Link></li>
                 <li><a href="#features">6-Digit PIN Security</a></li>
               </ul>
             </div>

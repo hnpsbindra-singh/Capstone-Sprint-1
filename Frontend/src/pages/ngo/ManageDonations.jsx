@@ -526,15 +526,15 @@ const ManageDonations = () => {
                     style={{
                       width: '100%',
                       padding: '0.75rem 1rem 0.75rem 2.75rem',
-                      borderRadius: '8px',
-                      border: '2px solid #059669',
+                      borderRadius: '10px',
+                      border: '1.5px solid #cbd5e1',
                       fontSize: '1.25rem',
-                      fontFamily: 'monospace',
+                      fontFamily: "'JetBrains Mono', monospace",
                       fontWeight: 800,
                       letterSpacing: '4px',
                       textAlign: 'center',
-                      background: '#f0fdf4',
-                      color: '#065f46'
+                      background: '#f8fafc',
+                      color: 'var(--text-primary)'
                     }}
                   />
                 </div>

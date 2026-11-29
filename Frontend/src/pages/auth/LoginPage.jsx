@@ -9,8 +9,8 @@ import AuthLayout from '../../components/AuthLayout';
 
 const SAMPLE_CREDENTIALS = [
   { role: 'NGO', email: 'bindra8484@gmail.com', password: '12345678', color: '#16a34a', bg: '#ecfdf5', border: '#a7f3d0' },
-  { role: 'Victim', email: 'hnps.bindra@gmail.com', password: '12345678', color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
-  { role: 'Donor', email: 'bindranimar2@gmail.com', password: '12345678', color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+  { role: 'User (Citizen)', email: 'hnps.bindra@gmail.com', password: '12345678', color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
+  { role: 'User (Donor)', email: 'bindranimar2@gmail.com', password: '12345678', color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
   { role: 'Admin', email: 'international.hopes.vp@gmail.com', password: '12345678', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
 ];
 

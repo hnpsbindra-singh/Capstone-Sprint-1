@@ -1,17 +1,18 @@
 const express = require('express');
 const ngoController = require('../controllers/ngoController');
-const { authMiddleware } = require('../middlewares/authMiddleware');
+const { authMiddleware, requireRole } = require('../middlewares/authMiddleware');
 
 const router = express.Router();
+const ngoOnly = [authMiddleware, requireRole('NGO')];
 
 // Authenticated NGO endpoints
-router.post('/request', authMiddleware, (req, res, next) => ngoController.createRequest(req, res, next));
-router.get('/my-requests', authMiddleware, (req, res, next) => ngoController.getMyRequests(req, res, next));
-router.get('/available-donations', authMiddleware, (req, res, next) => ngoController.getAvailableDonations(req, res, next));
-router.post('/accept/:id', authMiddleware, (req, res, next) => ngoController.acceptDonation(req, res, next));
-router.post('/delivered/:id', authMiddleware, (req, res, next) => ngoController.markDelivered(req, res, next));
-router.post('/donations/:id/verify-receipt', authMiddleware, (req, res, next) => ngoController.markDelivered(req, res, next));
-router.get('/heatmap', authMiddleware, (req, res, next) => ngoController.getHeatmap(req, res, next));
+router.post('/request', ...ngoOnly, (req, res, next) => ngoController.createRequest(req, res, next));
+router.get('/my-requests', ...ngoOnly, (req, res, next) => ngoController.getMyRequests(req, res, next));
+router.get('/available-donations', ...ngoOnly, (req, res, next) => ngoController.getAvailableDonations(req, res, next));
+router.post('/accept/:id', ...ngoOnly, (req, res, next) => ngoController.acceptDonation(req, res, next));
+router.post('/delivered/:id', ...ngoOnly, (req, res, next) => ngoController.markDelivered(req, res, next));
+router.post('/donations/:id/verify-receipt', ...ngoOnly, (req, res, next) => ngoController.markDelivered(req, res, next));
+router.get('/heatmap', ...ngoOnly, (req, res, next) => ngoController.getHeatmap(req, res, next));
 
 // Inter-Service Internal endpoints (OpenFeign equivalents)
 router.get('/internal/requests', (req, res, next) => ngoController.getInternalRequests(req, res, next));
