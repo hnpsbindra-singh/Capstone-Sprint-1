@@ -6,10 +6,10 @@ import toast from 'react-hot-toast';
 import {
   MdVolunteerActivism, MdInventory, MdClose, MdSearch, MdRefresh,
   MdAccessTime, MdLocalShipping, MdCheckCircle, MdFireTruck, MdOpenInNew,
-  MdLocationOn, MdEmail, MdPhone, MdCelebration, MdDoneAll, MdInfo, MdWarning, MdMap, MdVpnKey
+  MdLocationOn, MdEmail, MdPhone, MdInfo, MdWarning, MdMap
 } from 'react-icons/md';
 import { useLanguage } from '../../context/LanguageContext';
-import { formatDateTime, formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
+import { formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
 
 const PAGE_SIZE = 9;
 
@@ -51,7 +51,6 @@ const BrowseRequests = () => {
   const [itemName, setItemName]     = useState('');
   const [quantity, setQuantity]     = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [confirmedDonation, setConfirmedDonation] = useState(null); // Receipt Modal state
   const confirmBtnRef               = useRef(null);
 
   const fetchData = useCallback(async () => {
@@ -82,7 +81,7 @@ const BrowseRequests = () => {
 
   // Focus trap + ESC + scroll lock on modal
   useEffect(() => {
-    if (!selectedRequest && !confirmedDonation) return;
+    if (!selectedRequest) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     confirmBtnRef.current?.focus();
@@ -92,7 +91,7 @@ const BrowseRequests = () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handler);
     };
-  }, [selectedRequest, confirmedDonation]);
+  }, [selectedRequest]);
 
   const handleOpenModal = (req) => {
     setSelectedRequest(req);
@@ -103,7 +102,6 @@ const BrowseRequests = () => {
 
   const handleCloseModal = () => {
     setSelectedRequest(null);
-    setConfirmedDonation(null);
     setItemName('');
     setQuantity('');
     setSubmitting(false);
@@ -127,10 +125,10 @@ const BrowseRequests = () => {
       const ngoRequestId = selectedRequest.id || selectedRequest._id || selectedRequest.ngoRequestId;
       const res = await donate(ngoRequestId, { itemName: itemName.trim(), quantity: parsedQty });
       
-      // Store confirmed donation details for the on-screen receipt modal
+      const donationId = res?.id || res?._id || res?.donationId || '';
       const donationRecord = {
         ...res,
-        id: res?.id || res?._id || res?.donationId || '',
+        id: donationId,
         itemName: itemName.trim(),
         quantity: parsedQty,
         status: res?.status || 'PENDING',
@@ -141,19 +139,19 @@ const BrowseRequests = () => {
         ngoContactPhone: selectedRequest.contactPhone || res?.ngoContactPhone || '',
       };
 
-      setConfirmedDonation({
-        ...donationRecord,
-        deliveryAddress: donationRecord.ngoDeliveryAddress,
-        contactEmail: donationRecord.ngoContactEmail,
-        contactPhone: donationRecord.ngoContactPhone,
-        donationRecord,
-      });
+      try {
+        sessionStorage.setItem('last_donation_details', JSON.stringify(donationRecord));
+      } catch {
+        // Ignore storage quota errors
+      }
 
-      toast.success('Donation submitted! Delivery instructions displayed below.');
+      toast.success('Donation registered! Viewing delivery details & handoff PIN.');
       setSelectedRequest(null);
       setItemName('');
       setQuantity('');
-      fetchData();
+
+      const targetRoute = donationId ? `/donor/donation-details?id=${donationId}` : '/donor/donation-details';
+      navigate(targetRoute, { state: { donation: donationRecord, justRegistered: true } });
     } catch (error) {
       toast.error(error?.response?.data?.message || 'Failed to submit donation');
     } finally {
@@ -697,100 +695,6 @@ const BrowseRequests = () => {
         </div>
       )}
 
-      {/* ── Donation Confirmation & Delivery Details Receipt Modal ── */}
-      {confirmedDonation && (
-        <div
-          role="dialog" aria-modal="true"
-          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.65)', backdropFilter: 'blur(8px)', zIndex: 2100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
-          onClick={() => setConfirmedDonation(null)}
-        >
-          <div
-            className="donate-modal-inner"
-            onClick={e => e.stopPropagation()}
-            style={{ background: '#ffffff', borderRadius: 'var(--radius-xl)', padding: '2rem', width: '100%', maxWidth: '520px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(15,23,42,0.3)', position: 'relative', animation: 'fadeInScale 0.2s ease' }}
-          >
-            {/* Header */}
-            <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
-              <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'rgba(16,185,129,0.12)', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem', margin: '0 auto 0.75rem auto' }}>
-                <MdCelebration />
-              </div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 900, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
-                Donation Registered! 🎉
-              </h2>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', margin: 0 }}>
-                Thank you for contributing <strong>{confirmedDonation.quantity} units of {confirmedDonation.itemName}</strong>.
-              </p>
-            </div>
-
-            {/* Delivery Instructions Box */}
-            <div style={{ background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '12px', padding: '1.125rem', marginBottom: '1rem' }}>
-              <div style={{ fontSize: '0.825rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.5rem' }}>
-                <MdLocationOn style={{ fontSize: '1.15rem', color: '#16a34a' }} /> Drop-off / Shipping Address
-              </div>
-              <div style={{ fontSize: '0.9rem', color: 'var(--text-primary)', fontWeight: 700, lineHeight: 1.45, background: '#ffffff', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-subtle)', marginBottom: '0.875rem' }}>
-                {confirmedDonation.deliveryAddress}
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                <div><span style={{ color: 'var(--text-muted)' }}>Target Initiative:</span> <strong style={{ color: 'var(--text-primary)' }}>{confirmedDonation.ngoTitle}</strong></div>
-                <div><span style={{ color: 'var(--text-muted)' }}>Donated At:</span> <strong style={{ color: 'var(--text-primary)' }}>{formatDateTime(confirmedDonation.donatedAt)}</strong></div>
-                <div><span style={{ color: 'var(--text-muted)' }}>NGO Email:</span> <a href={`mailto:${confirmedDonation.contactEmail}`} style={{ color: '#0284c7', fontWeight: 600 }}>{confirmedDonation.contactEmail}</a></div>
-                {confirmedDonation.contactPhone && (
-                  <div><span style={{ color: 'var(--text-muted)' }}>NGO Phone:</span> <strong style={{ color: 'var(--text-primary)' }}>{confirmedDonation.contactPhone}</strong></div>
-                )}
-              </div>
-            </div>
-
-            {confirmedDonation.verificationCode && (
-              <div style={{ background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.875rem 1rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  <MdVpnKey style={{ color: '#0284c7' }} /> Delivery Handoff PIN
-                </div>
-                <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 800, fontSize: '1.1rem', letterSpacing: '3px', color: 'var(--text-primary)', background: '#ffffff', border: '1px solid #cbd5e1', borderRadius: '6px', padding: '4px 10px' }}>
-                  {confirmedDonation.verificationCode}
-                </span>
-              </div>
-            )}
-
-            {/* Email notification notice */}
-            <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '8px', padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1.5rem' }}>
-              <MdEmail style={{ color: '#0284c7', fontSize: '1.15rem', flexShrink: 0 }} />
-              <span style={{ fontSize: '0.8rem', color: '#0369a1', lineHeight: 1.4 }}>
-                A confirmation email containing these delivery instructions has been sent to your inbox.
-              </span>
-            </div>
-
-            {/* Action buttons */}
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                style={{ flex: 1 }}
-                onClick={() => setConfirmedDonation(null)}
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ flex: 1.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}
-                onClick={() => {
-                  const targetId = confirmedDonation.id;
-                  const statePayload = confirmedDonation.donationRecord;
-                  setConfirmedDonation(null);
-                  if (targetId) {
-                    navigate(`/donor/donation-details?id=${targetId}`, { state: { donation: statePayload } });
-                  } else {
-                    navigate('/donor/my-donations');
-                  }
-                }}
-              >
-                <MdDoneAll /> {confirmedDonation.id ? 'View Donation Details' : 'View My Donations'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

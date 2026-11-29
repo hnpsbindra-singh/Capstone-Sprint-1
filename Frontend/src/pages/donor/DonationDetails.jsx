@@ -220,6 +220,7 @@ const DonationDetails = () => {
   ];
 
   const pinDigits = donation.verificationCode ? String(donation.verificationCode).split('') : [];
+  const justRegistered = Boolean(location.state?.justRegistered);
 
   return (
     <div className="page-container animate-fade-in-up" style={{ maxWidth: '1040px', margin: '0 auto' }}>
@@ -272,6 +273,48 @@ const DonationDetails = () => {
           )}
         </div>
       </div>
+
+      {/* Newly Registered Confirmation Banner */}
+      {justRegistered && (
+        <div
+          className="glass-card"
+          style={{
+            marginBottom: '1.25rem',
+            padding: '1.125rem 1.5rem',
+            background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.06) 0%, rgba(2, 132, 199, 0.05) 100%)',
+            borderColor: 'rgba(22, 163, 74, 0.28)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '1rem',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '12px',
+              background: '#16a34a',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '1.5rem',
+              flexShrink: 0,
+            }}
+          >
+            <MdCheckCircle />
+          </div>
+          <div style={{ flex: 1, minWidth: '220px' }}>
+            <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '2px' }}>
+              Donation Registered — Thank you for contributing {donation.quantity} {Number(donation.quantity) === 1 ? 'unit' : 'units'} of {itemName}
+            </div>
+            <div style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+              A confirmation email containing your drop-off instructions and 6-digit delivery handoff PIN has been sent to your inbox.
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Hero Summary Card */}
       <div
