@@ -16,7 +16,7 @@ const getNavItems = (t) => ({
     { label: t('dashboard') || 'Dashboard', path: '/victim' },
     { label: t('reportFlood') || 'Report Flood', path: '/victim/create-report' },
     { label: t('myReports') || 'My Reports', path: '/victim/my-reports' },
-    { label: 'Donor Hub', path: '/donor' },
+    { label: 'Donate Hub', path: '/donor' },
     { label: t('browseRequests') || 'Browse Requests', path: '/donor/browse-requests' },
     { label: t('myDonations') || 'My Donations', path: '/donor/my-donations' },
     { label: t('heatmap') || 'Heatmap', path: '/victim/heatmap' }
@@ -25,7 +25,7 @@ const getNavItems = (t) => ({
     { label: t('dashboard') || 'Dashboard', path: '/donor' },
     { label: t('browseRequests') || 'Browse Requests', path: '/donor/browse-requests' },
     { label: t('myDonations') || 'My Donations', path: '/donor/my-donations' },
-    { label: 'Victim Hub', path: '/victim' },
+    { label: 'Flood Hub', path: '/victim' },
     { label: t('reportFlood') || 'Report Flood', path: '/victim/create-report' },
     { label: t('myReports') || 'My Reports', path: '/victim/my-reports' },
     { label: t('heatmap') || 'Heatmap', path: '/donor/heatmap' }
@@ -48,8 +48,8 @@ const getNavItems = (t) => ({
 });
 
 const ROLE_THEMES = {
-  VICTIM: { label: 'VICTIM', color: '#dc2626', bg: '#fee2e2', border: '#fca5a5' },
-  DONOR: { label: 'DONOR', color: '#0284c7', bg: '#e0f2fe', border: '#bae6fd' },
+  VICTIM: { label: 'USER', color: '#0284c7', bg: '#e0f2fe', border: '#bae6fd' },
+  DONOR: { label: 'USER', color: '#0284c7', bg: '#e0f2fe', border: '#bae6fd' },
   NGO: { label: 'NGO', color: '#16a34a', bg: '#dcfce7', border: '#bbf7d0' },
   ADMIN: { label: 'ADMIN', color: '#7c3aed', bg: '#f3e8ff', border: '#e9d5ff' }
 };
