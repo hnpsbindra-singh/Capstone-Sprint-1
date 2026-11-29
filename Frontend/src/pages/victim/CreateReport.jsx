@@ -17,16 +17,28 @@ import {
   MdInfo,
   MdWaterDrop,
   MdWarning,
-  MdMap
+  MdMap,
+  MdPhotoLibrary
 } from 'react-icons/md';
 import { createFloodReport } from '../../api/victimApi';
 import { enqueueOfflineReport } from '../../utils/offlineQueue';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import AiScanningModal from '../../components/AiScanningModal';
 
+const TEST_GALLERY_EMAIL = 'hnps.bindra@gmail.com';
+
 const CreateReport = () => {
   const navigate = useNavigate();
+  const { user, getUsername } = useAuth();
   const { t } = useLanguage();
+
+  const currentEmail = String(
+    getUsername?.() || user?.sub || user?.email || user?.username || ''
+  )
+    .trim()
+    .toLowerCase();
+  const isTestGalleryAccount = currentEmail === TEST_GALLERY_EMAIL;
 
   // Wizard Step: 'process' (explanation) -> 'camera' (live viewfinder)
   const [step, setStep] = useState('process');
@@ -218,6 +230,83 @@ const CreateReport = () => {
       return;
     }
     startCamera(facingMode);
+  };
+
+  // Optimize gallery image for test account before sending to AI analysis
+  const optimizeImageFile = (file) => {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1600;
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => {
+              if (blob) {
+                const optimizedFile = new File([blob], `flood_evidence_${Date.now()}.jpg`, { type: 'image/jpeg' });
+                resolve({ file: optimizedFile, previewUrl: URL.createObjectURL(blob) });
+              } else {
+                resolve({ file, previewUrl: URL.createObjectURL(file) });
+              }
+            },
+            'image/jpeg',
+            0.88
+          );
+        };
+        img.onerror = () => resolve({ file, previewUrl: URL.createObjectURL(file) });
+        img.src = e.target.result;
+      };
+      reader.onerror = () => resolve({ file, previewUrl: URL.createObjectURL(file) });
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleGalleryFileSelect = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!isTestGalleryAccount) {
+      toast.error('Gallery uploads are disabled. Please capture a live camera photo.');
+      return;
+    }
+    if (!coords || locating) {
+      toast.error('GPS location must be enabled and locked before selecting an image.');
+      return;
+    }
+    if (!file.type.startsWith('image/')) {
+      toast.error('Please select a valid image file.');
+      return;
+    }
+
+    toast.loading('Processing and optimizing image...', { id: 'image-opt' });
+    try {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      const { file: optimizedFile, previewUrl: newPreview } = await optimizeImageFile(file);
+      setImageFile(optimizedFile);
+      setPreviewUrl(newPreview);
+      stopCamera();
+      toast.success('Image ready for analysis!', { id: 'image-opt' });
+    } catch {
+      setImageFile(file);
+      setPreviewUrl(URL.createObjectURL(file));
+      stopCamera();
+      toast.dismiss('image-opt');
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -569,8 +658,25 @@ const CreateReport = () => {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <label style={{ fontSize: '0.875rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  Visual Incident Evidence (Live Camera Only) <span style={{ color: '#dc2626' }}>*</span>
+                  {isTestGalleryAccount ? 'Visual Incident Evidence' : 'Visual Incident Evidence (Live Camera Only)'}{' '}
+                  <span style={{ color: '#dc2626' }}>*</span>
                 </label>
+
+                {isTestGalleryAccount && coords && !locating && !previewUrl && (
+                  <label
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', margin: 0 }}
+                    title="Select an image from gallery/files (Test Account)"
+                  >
+                    <MdPhotoLibrary style={{ color: 'var(--accent-ocean)' }} /> Choose from Files
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleGalleryFileSelect}
+                      style={{ display: 'none' }}
+                    />
+                  </label>
+                )}
               </div>
 
               {/* Camera Viewfinder / Preview Container */}
@@ -711,6 +817,20 @@ const CreateReport = () => {
                       >
                         <MdRefresh /> Retry Camera
                       </button>
+                      {isTestGalleryAccount && coords && !locating && (
+                        <label
+                          className="btn btn-secondary btn-sm"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}
+                        >
+                          <MdPhotoLibrary /> Pick from Files
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleGalleryFileSelect}
+                            style={{ display: 'none' }}
+                          />
+                        </label>
+                      )}
                     </div>
                   </div>
                 ) : (
@@ -793,8 +913,37 @@ const CreateReport = () => {
                         <MdCameraAlt />
                       </button>
 
-                      {/* Spacer to keep shutter centered opposite Flip Camera */}
-                      <div style={{ width: '42px', height: '42px' }} aria-hidden="true" />
+                      {isTestGalleryAccount && coords && !locating ? (
+                        <label
+                          style={{
+                            width: '42px',
+                            height: '42px',
+                            borderRadius: '50%',
+                            background: 'rgba(15, 23, 42, 0.75)',
+                            backdropFilter: 'blur(8px)',
+                            border: '1px solid rgba(255,255,255,0.25)',
+                            color: '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '1.2rem',
+                            cursor: 'pointer',
+                            margin: 0
+                          }}
+                          title="Upload from gallery (Test Account)"
+                        >
+                          <MdPhotoLibrary />
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleGalleryFileSelect}
+                            style={{ display: 'none' }}
+                          />
+                        </label>
+                      ) : (
+                        /* Spacer to keep shutter centered opposite Flip Camera */
+                        <div style={{ width: '42px', height: '42px' }} aria-hidden="true" />
+                      )}
                     </div>
                   </div>
                 )}
@@ -802,7 +951,14 @@ const CreateReport = () => {
 
               {/* Dedicated Post-Capture Action Bar (Rendered cleanly beneath preview) */}
               {previewUrl && (
-                <div className="create-report-post-actions post-capture-actions" style={{ display: 'flex', justifyContent: 'center', marginTop: '0.75rem' }}>
+                <div
+                  className="create-report-post-actions post-capture-actions"
+                  style={
+                    isTestGalleryAccount
+                      ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '0.65rem', marginTop: '0.75rem' }
+                      : { display: 'flex', justifyContent: 'center', marginTop: '0.75rem' }
+                  }
+                >
                   <button 
                     type="button"
                     onClick={retakePhoto}
@@ -811,6 +967,20 @@ const CreateReport = () => {
                   >
                     <MdCameraAlt /> Retake Live Photo
                   </button>
+                  {isTestGalleryAccount && coords && !locating && (
+                    <label
+                      className="btn btn-secondary"
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '0.85rem', padding: '0.65rem', cursor: 'pointer', margin: 0 }}
+                    >
+                      <MdPhotoLibrary /> Choose Different File
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleGalleryFileSelect}
+                        style={{ display: 'none' }}
+                      />
+                    </label>
+                  )}
                 </div>
               )}
             </div>
@@ -819,7 +989,15 @@ const CreateReport = () => {
             <div style={{ background: 'rgba(2, 132, 199, 0.05)', border: '1px solid rgba(2, 132, 199, 0.2)', borderRadius: '10px', padding: '0.875rem 1rem', display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
               <MdInfo style={{ color: 'var(--accent-ocean)', fontSize: '1.25rem', flexShrink: 0, marginTop: '2px' }} />
               <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                <strong style={{ color: 'var(--text-primary)' }}>Live Verification:</strong> Image is captured directly from your device sensor with live GPS verification. Gallery uploads are disabled.
+                {isTestGalleryAccount ? (
+                  <>
+                    <strong style={{ color: 'var(--text-primary)' }}>Test Account Enabled:</strong> You may capture a live camera photo or upload an image from files once GPS is locked.
+                  </>
+                ) : (
+                  <>
+                    <strong style={{ color: 'var(--text-primary)' }}>Live Verification:</strong> Image is captured directly from your device sensor with live GPS verification. Gallery uploads are disabled.
+                  </>
+                )}
               </div>
             </div>
 
