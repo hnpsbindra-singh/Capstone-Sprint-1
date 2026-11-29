@@ -401,6 +401,37 @@ const ReportAnalysis = () => {
         </div>
       </div>
 
+      {/* Incident Summary & Location Info (Top of Analysis) */}
+      <div className="glass-card" style={{ marginBottom: '1.5rem' }}>
+        <div className="incident-summary-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+          <div>
+            <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              AI Incident Title
+            </span>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px', marginBottom: '0.5rem' }}>
+              {displayTitle}
+            </h3>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', maxWidth: '650px', lineHeight: 1.6, margin: 0, overflowWrap: 'break-word', wordBreak: 'break-word' }}>
+              {displayDescription}
+            </p>
+          </div>
+
+          <div className="incident-location-box" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.875rem 1.25rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-primary)', flexWrap: 'wrap' }}>
+              <MdLocationOn style={{ color: 'var(--accent-ocean)', fontSize: '1.2rem', flexShrink: 0 }} />
+              <span style={{ overflowWrap: 'break-word', wordBreak: 'break-all' }}>Coordinates: <strong>{coords.lat}, {coords.lng}</strong></span>
+            </div>
+            <Link 
+              to="/victim/heatmap" 
+              className="btn btn-secondary btn-sm"
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.375rem', marginTop: '0.25rem' }}
+            >
+              <MdMap /> View On Live Heatmap
+            </Link>
+          </div>
+        </div>
+      </div>
+
       {/* Status Banner */}
       <div
         className="report-status-banner"
@@ -821,37 +852,6 @@ const ReportAnalysis = () => {
           )}
         </div>
 
-      </div>
-
-      {/* Incident Summary & Location Info */}
-      <div className="glass-card" style={{ marginBottom: '2rem' }}>
-        <div className="incident-summary-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-              AI Incident Title
-            </span>
-            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px', marginBottom: '0.5rem' }}>
-              {displayTitle}
-            </h3>
-            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', maxWidth: '650px', lineHeight: 1.6, margin: 0, overflowWrap: 'break-word', wordBreak: 'break-word' }}>
-              {displayDescription}
-            </p>
-          </div>
-
-          <div className="incident-location-box" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.875rem 1.25rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: 'var(--text-primary)', flexWrap: 'wrap' }}>
-              <MdLocationOn style={{ color: 'var(--accent-ocean)', fontSize: '1.2rem', flexShrink: 0 }} />
-              <span style={{ overflowWrap: 'break-word', wordBreak: 'break-all' }}>Coordinates: <strong>{coords.lat}, {coords.lng}</strong></span>
-            </div>
-            <Link 
-              to="/victim/heatmap" 
-              className="btn btn-secondary btn-sm"
-              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.375rem', marginTop: '0.25rem' }}
-            >
-              <MdMap /> View On Live Heatmap
-            </Link>
-          </div>
-        </div>
       </div>
 
       {/* Bottom Navigation Toolbar */}
