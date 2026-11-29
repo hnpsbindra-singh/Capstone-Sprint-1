@@ -7256,6 +7256,114 @@ body:has(.fab-button) .scroll-to-top-btn,
   }
 }
 
+/* ==========================================================================
+   DONATION DETAILS PAGE — FULFILLMENT STEPPER & KEY-VALUE ROWS
+   ========================================================================== */
+
+.donation-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+}
+
+.donation-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.donation-step-marker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.donation-step-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+  border: 2px solid #d4d4d8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.donation-step-line {
+  flex: 1;
+  height: 2px;
+  border-radius: 9999px;
+  transition: background 0.2s ease;
+}
+
+.donation-kv-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.donation-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.85rem;
+}
+
+.donation-kv-row:first-child {
+  padding-top: 0;
+}
+
+.donation-kv-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.donation-kv-value {
+  color: var(--text-primary);
+  font-weight: 700;
+  text-align: right;
+  word-break: break-word;
+}
+
+@media (max-width: 640px) {
+  .donation-stepper {
+    grid-template-columns: 1fr;
+    gap: 0.875rem;
+  }
+
+  .donation-step {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .donation-step-marker-row {
+    flex-direction: column;
+    align-items: center;
+    padding-top: 2px;
+  }
+
+  .donation-step-line {
+    display: none;
+  }
+
+  .donation-kv-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+
+  .donation-kv-value {
+    text-align: left;
+  }
+}
+
 
 
 

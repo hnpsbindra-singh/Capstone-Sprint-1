@@ -1,36 +1,26 @@
-import React, { useState, useEffect, useContext, useCallback } from 'react';
-import { AuthContext } from '../../context/AuthContext';
-import { getMyDonations, dispatchDonation } from '../../api/donorApi';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { getMyDonations } from '../../api/donorApi';
 import StatusBadge from '../../components/StatusBadge';
+import DispatchModal from '../../components/DispatchModal';
 import DataTable, { DateTimeCell } from '../../components/DataTable';
-import { formatDateTime, formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
+import { formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
-import { 
-  MdVolunteerActivism, MdInventory, MdSearch, MdDownload, MdRefresh, 
-  MdAccessTime, MdLocationOn, MdEmail, MdPhone, MdClose, MdLocalShipping, 
-  MdVpnKey, MdContentCopy, MdCheck 
+import {
+  MdVolunteerActivism, MdInventory, MdSearch, MdDownload, MdRefresh,
+  MdAccessTime, MdLocationOn, MdClose, MdLocalShipping,
+  MdVpnKey, MdContentCopy, MdCheck
 } from 'react-icons/md';
 
 const MyDonations = () => {
-  const { getUserId } = useContext(AuthContext);
-
   const [donations, setDonations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [lastFetched, setLastFetched] = useState(null);
-  
-  // Modals state
-  const [selectedDonation, setSelectedDonation] = useState(null); // Detail modal
-  const [dispatchModalDonation, setDispatchModalDonation] = useState(null); // Dispatch modal
-  const [dispatchSubmitting, setDispatchSubmitting] = useState(false);
+
+  const [dispatchModalDonation, setDispatchModalDonation] = useState(null);
   const [copiedPinId, setCopiedPinId] = useState(null);
-  const [dispatchForm, setDispatchForm] = useState({
-    deliveryMethod: 'COURIER',
-    carrier: '',
-    trackingNumber: '',
-    estimatedArrival: '',
-  });
 
   const fetchDonations = useCallback(async () => {
     try {
@@ -47,26 +37,6 @@ const MyDonations = () => {
   }, []);
 
   useEffect(() => { fetchDonations(); }, [fetchDonations]);
-
-  // Escape key & scroll lock when modals are open
-  useEffect(() => {
-    if (!selectedDonation && !dispatchModalDonation) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        if (!dispatchSubmitting) setDispatchModalDonation(null);
-        setSelectedDonation(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [selectedDonation, dispatchModalDonation, dispatchSubmitting]);
-
-  const formatDate = (dateValue, fallbackId = null) => formatDateTime(dateValue, fallbackId);
 
   const formatRelative = (date) => {
     if (!date) return '';
@@ -91,45 +61,6 @@ const MyDonations = () => {
         .catch(() => {
           toast.error('Unable to copy PIN automatically');
         });
-    }
-  };
-
-  const openDispatchModal = (donation) => {
-    setDispatchModalDonation(donation);
-    setDispatchForm({
-      deliveryMethod: 'COURIER',
-      carrier: '',
-      trackingNumber: '',
-      estimatedArrival: '',
-    });
-  };
-
-  const handleDispatchSubmit = async (e) => {
-    e.preventDefault();
-    if (!dispatchModalDonation) return;
-
-    const donationId = dispatchModalDonation.id || dispatchModalDonation._id || dispatchModalDonation.donationId;
-    if (dispatchForm.deliveryMethod === 'COURIER' && !dispatchForm.carrier && !dispatchForm.trackingNumber) {
-      toast.error('Please enter a carrier or tracking number for courier shipment.');
-      return;
-    }
-
-    try {
-      setDispatchSubmitting(true);
-      await dispatchDonation(donationId, {
-        deliveryMethod: dispatchForm.deliveryMethod,
-        carrier: dispatchForm.carrier || (dispatchForm.deliveryMethod === 'SELF_DROPOFF' ? 'Self Drop-off' : 'Volunteer Fleet'),
-        trackingNumber: dispatchForm.trackingNumber || 'N/A',
-        estimatedArrival: dispatchForm.estimatedArrival || '',
-      });
-      toast.success('Supplies dispatched successfully! Tracking details attached.');
-      setDispatchModalDonation(null);
-      await fetchDonations();
-    } catch (err) {
-      console.error('Dispatch error:', err);
-      toast.error(err.response?.data?.message || 'Failed to dispatch donation');
-    } finally {
-      setDispatchSubmitting(false);
     }
   };
 
@@ -316,24 +247,25 @@ const MyDonations = () => {
               width: '215px',
               render: (donation) => {
                 const statusStr = (donation.status || '').toString().toUpperCase();
+                const donationId = donation.id || donation._id || donation.donationId || '';
                 return (
                   <div className="dt-action-group">
                     {statusStr === 'ACCEPTED' && (
                       <button
                         type="button"
                         className="dt-action-btn dt-action-violet"
-                        onClick={() => openDispatchModal(donation)}
+                        onClick={() => setDispatchModalDonation(donation)}
                       >
                         <MdLocalShipping size={13} /> Dispatch
                       </button>
                     )}
-                    <button
-                      type="button"
+                    <Link
+                      to={`/donor/donation-details?id=${donationId}`}
+                      state={{ donation }}
                       className="dt-action-btn"
-                      onClick={() => setSelectedDonation(donation)}
                     >
                       <MdLocationOn size={14} style={{ color: '#0284c7' }} /> Details
-                    </button>
+                    </Link>
                   </div>
                 );
               },
@@ -407,20 +339,20 @@ const MyDonations = () => {
                       type="button"
                       className="dt-action-btn dt-action-violet"
                       style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }}
-                      onClick={() => openDispatchModal(donation)}
+                      onClick={() => setDispatchModalDonation(donation)}
                     >
                       <MdLocalShipping /> Dispatch / Track
                     </button>
                   )}
 
-                  <button
-                    type="button"
+                  <Link
+                    to={`/donor/donation-details?id=${donationId}`}
+                    state={{ donation }}
                     className="dt-action-btn"
                     style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }}
-                    onClick={() => setSelectedDonation(donation)}
                   >
                     <MdLocationOn style={{ color: '#0284c7' }} /> Details & Drop-off
-                  </button>
+                  </Link>
                 </div>
               </div>
             );
@@ -428,280 +360,11 @@ const MyDonations = () => {
         />
       )}
 
-      {/* ── Dispatch Shipment Modal ── */}
-      {dispatchModalDonation && (
-        <div
-          role="dialog" aria-modal="true"
-          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(6px)', zIndex: 2100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
-          onClick={() => !dispatchSubmitting && setDispatchModalDonation(null)}
-        >
-          <div
-            className="delivery-modal-inner"
-            onClick={e => e.stopPropagation()}
-            style={{ background: '#ffffff', borderRadius: 'var(--radius-xl)', padding: '2rem', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(15,23,42,0.25)', position: 'relative', animation: 'fadeInScale 0.2s ease' }}
-          >
-            <button
-              type="button"
-              onClick={() => !dispatchSubmitting && setDispatchModalDonation(null)}
-              aria-label="Close dispatch modal"
-              className="modal-close-btn"
-            >
-              <MdClose />
-            </button>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(124, 58, 237, 0.1)', color: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', flexShrink: 0 }}>
-                <MdLocalShipping />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '2px' }}>
-                  Dispatch Relief Shipment
-                </h2>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                  Item: {dispatchModalDonation.quantity}x {dispatchModalDonation.itemName}
-                </p>
-              </div>
-            </div>
-
-            <form onSubmit={handleDispatchSubmit}>
-              <div className="form-group">
-                <label className="form-label" htmlFor="dispatch-method">
-                  Delivery Method
-                </label>
-                <select
-                  id="dispatch-method"
-                  className="form-select"
-                  value={dispatchForm.deliveryMethod}
-                  onChange={e => setDispatchForm(prev => ({ ...prev, deliveryMethod: e.target.value }))}
-                >
-                  <option value="COURIER">Courier / Postal Service</option>
-                  <option value="SELF_DROPOFF">Self Drop-off (Personal Vehicle)</option>
-                  <option value="VOLUNTEER_FLEET">Volunteer Fleet / Logistics Group</option>
-                </select>
-              </div>
-
-              {dispatchForm.deliveryMethod === 'COURIER' ? (
-                <>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="dispatch-carrier">
-                      Courier / Carrier Name
-                    </label>
-                    <input
-                      id="dispatch-carrier"
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. BlueDart, Delhivery, DTDC, India Post, FedEx"
-                      value={dispatchForm.carrier}
-                      onChange={e => setDispatchForm(prev => ({ ...prev, carrier: e.target.value }))}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label" htmlFor="dispatch-tracking">
-                      Tracking / Consignment Number
-                    </label>
-                    <input
-                      id="dispatch-tracking"
-                      type="text"
-                      className="form-input"
-                      placeholder="e.g. BD-89234821"
-                      value={dispatchForm.trackingNumber}
-                      onChange={e => setDispatchForm(prev => ({ ...prev, trackingNumber: e.target.value }))}
-                      style={{ fontFamily: "'JetBrains Mono', monospace" }}
-                    />
-                  </div>
-                </>
-              ) : (
-                <div className="form-group">
-                  <label className="form-label" htmlFor="dispatch-vehicle">
-                    Vehicle or Contact Reference
-                  </label>
-                  <input
-                    id="dispatch-vehicle"
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Vehicle plate, driver contact or 'Self drop'"
-                    value={dispatchForm.carrier}
-                    onChange={e => setDispatchForm(prev => ({ ...prev, carrier: e.target.value }))}
-                  />
-                </div>
-              )}
-
-              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                <label className="form-label" htmlFor="dispatch-eta">
-                  Estimated Arrival / Drop-off Time
-                </label>
-                <input
-                  id="dispatch-eta"
-                  type="datetime-local"
-                  className="form-input"
-                  value={dispatchForm.estimatedArrival}
-                  onChange={e => setDispatchForm(prev => ({ ...prev, estimatedArrival: e.target.value }))}
-                />
-              </div>
-
-              {/* Security info card */}
-              <div style={{ background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.875rem', marginBottom: '1.5rem', fontSize: '0.8125rem', color: 'var(--text-secondary)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.25rem' }}>
-                  <MdVpnKey style={{ color: 'var(--accent-ocean)' }} />
-                  Delivery Verification Required
-                </div>
-                Your 6-digit PIN <strong>({dispatchModalDonation.verificationCode || 'Assigned Code'})</strong> will be requested by the NGO when supplies arrive to verify delivery.
-              </div>
-
-              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  disabled={dispatchSubmitting}
-                  onClick={() => setDispatchModalDonation(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={dispatchSubmitting}
-                  style={{ background: '#7c3aed', borderColor: '#7c3aed', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                >
-                  {dispatchSubmitting ? 'Updating...' : 'Confirm Dispatch'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ── Donation Drop-off & Contact Info Modal ── */}
-      {selectedDonation && (
-        <div
-          role="dialog" aria-modal="true"
-          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(6px)', zIndex: 2100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
-          onClick={() => setSelectedDonation(null)}
-        >
-          <div
-            className="delivery-modal-inner"
-            onClick={e => e.stopPropagation()}
-            style={{ background: '#ffffff', borderRadius: 'var(--radius-xl)', padding: '2rem', width: '100%', maxWidth: '480px', boxShadow: '0 24px 64px rgba(15,23,42,0.25)', position: 'relative', animation: 'fadeInScale 0.2s ease', maxHeight: '90vh', overflowY: 'auto' }}
-          >
-            {/* Close btn */}
-            <button type="button" onClick={() => setSelectedDonation(null)} aria-label="Close delivery details modal" className="modal-close-btn">
-              <MdClose />
-            </button>
-
-            {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'rgba(2,132,199,0.1)', color: 'var(--accent-ocean)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', flexShrink: 0 }}>
-                <MdLocationOn />
-              </div>
-              <div>
-                <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '2px' }}>
-                  Delivery & Drop-off Details
-                </h2>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-                  For Donation: {selectedDonation.quantity} units of {selectedDonation.itemName}
-                </p>
-              </div>
-            </div>
-
-            {/* Delivery Verification PIN Box */}
-            {selectedDonation.verificationCode && (
-              <div style={{ background: '#eff6ff', border: '1.5px dashed #60a5fa', borderRadius: '10px', padding: '1rem', marginBottom: '1.25rem' }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#1e40af', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.35rem' }}>
-                  <MdVpnKey style={{ color: '#2563eb' }} /> 6-Digit Delivery Handoff PIN:
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#ffffff', padding: '0.5rem 0.875rem', borderRadius: '8px', border: '1px solid #bfdbfe' }}>
-                  <span className="pin-display" style={{ fontFamily: 'monospace', fontSize: '1.35rem', fontWeight: 900, letterSpacing: '4px', color: '#1e3a8a' }}>
-                    {selectedDonation.verificationCode}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => copyPin(selectedDonation.verificationCode, 'modal')}
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '6px', padding: '4px 10px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
-                  >
-                    {copiedPinId === 'modal' ? <MdCheck /> : <MdContentCopy />} {copiedPinId === 'modal' ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-                <p style={{ margin: '0.45rem 0 0 0', fontSize: '0.75rem', color: '#1e40af', lineHeight: 1.4 }}>
-                  Provide this PIN to the receiving NGO workers or courier delivery agent on handoff. They will enter it to verify physical receipt.
-                </p>
-              </div>
-            )}
-
-            {/* Tracking Info if Dispatched */}
-            {(selectedDonation.status === 'DISPATCHED' || selectedDonation.trackingNumber) && (
-              <div style={{ background: '#f5f3ff', border: '1.5px solid #ddd6fe', borderRadius: '10px', padding: '1rem', marginBottom: '1.25rem' }}>
-                <div style={{ fontSize: '0.8rem', fontWeight: 800, color: '#6d28d9', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.5rem' }}>
-                  <MdLocalShipping style={{ color: '#7c3aed' }} /> Shipment & Dispatch Details:
-                </div>
-                <div style={{ fontSize: '0.825rem', color: '#5b21b6', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <div>Method: <strong>{selectedDonation.deliveryMethod || 'COURIER'}</strong></div>
-                  {selectedDonation.carrier && <div>Carrier: <strong>{selectedDonation.carrier}</strong></div>}
-                  {selectedDonation.trackingNumber && <div>Tracking ID: <strong style={{ fontFamily: 'monospace' }}>{selectedDonation.trackingNumber}</strong></div>}
-                  {selectedDonation.estimatedArrival && <div>Estimated Arrival: <strong>{formatDate(selectedDonation.estimatedArrival)}</strong></div>}
-                  {selectedDonation.dispatchedAt && <div>Dispatched At: <strong>{formatDate(selectedDonation.dispatchedAt)}</strong></div>}
-                </div>
-              </div>
-            )}
-
-            {/* Where to send box */}
-            <div style={{ background: '#f0fdf4', border: '1.5px solid #86efac', borderRadius: '10px', padding: '1.125rem', marginBottom: '1.25rem' }}>
-              <div style={{ fontSize: '0.825rem', fontWeight: 800, color: '#166534', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '0.35rem' }}>
-                <MdLocationOn style={{ color: '#15803d' }} /> Drop-off / Shipping Address:
-              </div>
-              <div style={{ fontSize: '0.925rem', color: '#14532d', fontWeight: 700, lineHeight: 1.45 }}>
-                {selectedDonation.ngoDeliveryAddress || 'Designated Regional Relief Hub (Check your confirmation email)'}
-              </div>
-            </div>
-
-            {/* Contact details */}
-            <div style={{ background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '1rem', marginBottom: '1.5rem', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.85rem' }}>
-              {selectedDonation.ngoTitle && (
-                <div><span style={{ color: 'var(--text-muted)' }}>Target Initiative: </span><strong>{selectedDonation.ngoTitle}</strong></div>
-              )}
-              {selectedDonation.ngoContactEmail && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <MdEmail style={{ color: 'var(--accent-ocean)' }} />
-                  <span style={{ color: 'var(--text-muted)' }}>NGO Email: </span>
-                  <a href={`mailto:${selectedDonation.ngoContactEmail}`} style={{ color: 'var(--accent-ocean)', fontWeight: 600 }}>
-                    {selectedDonation.ngoContactEmail}
-                  </a>
-                </div>
-              )}
-              {selectedDonation.ngoContactPhone && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <MdPhone style={{ color: 'var(--accent-ocean)' }} />
-                  <span style={{ color: 'var(--text-muted)' }}>NGO Phone: </span>
-                  <strong>{selectedDonation.ngoContactPhone}</strong>
-                </div>
-              )}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <MdAccessTime style={{ color: 'var(--accent-ocean)' }} />
-                <span style={{ color: 'var(--text-muted)' }}>Donated At: </span>
-                <strong>{formatRecordDateTime(selectedDonation, ['donatedAt', 'createdAt', 'date'])}</strong>
-              </div>
-              {selectedDonation.deliveredAt && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <MdAccessTime style={{ color: '#059669' }} />
-                  <span style={{ color: 'var(--text-muted)' }}>Delivered At: </span>
-                  <strong>{formatDateTime(selectedDonation.deliveredAt)}</strong>
-                </div>
-              )}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Status: </span>
-                <StatusBadge status={selectedDonation.status} />
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className="btn btn-primary btn-block"
-              onClick={() => setSelectedDonation(null)}
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
+      <DispatchModal
+        donation={dispatchModalDonation}
+        onClose={() => setDispatchModalDonation(null)}
+        onSuccess={fetchDonations}
+      />
     </div>
   );
 };
