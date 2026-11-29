@@ -756,12 +756,24 @@ const Navbar = () => {
           flex-direction: column;
           gap: 3px;
           transition: background 120ms ease;
+          min-height: unset !important;
+          min-width: unset !important;
         }
         .app-notif-item.unread {
           background: #f0f9ff;
         }
         .app-notif-item:hover {
           background: #f4f4f5;
+        }
+        @media (max-width: 640px) {
+          .app-notif-popover {
+            position: fixed;
+            top: 62px;
+            left: 12px;
+            right: 12px;
+            width: auto;
+            max-width: none;
+          }
         }
       `}</style>
 

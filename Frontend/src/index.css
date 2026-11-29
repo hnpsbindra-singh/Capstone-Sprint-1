@@ -1621,8 +1621,9 @@ a:not(.btn):not(.rp-btn):not(.fab-button):not(.popup-directions-btn):not(.dt-act
 .filter-pills-container {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.375rem;
-  overflow-x: auto;
+  max-width: 100%;
 }
 
 .filter-pill-btn {
@@ -3946,11 +3947,15 @@ input, textarea, select {
 /* Improve tap target sizes on mobile (WCAG 2.5.5) while safeguarding compact controls */
 @media (pointer: coarse) {
   .btn, .rp-btn, .action-btn, .mobile-nav-link,
-  button:not(.app-lang-btn):not(.compact-btn):not(.tag-btn):not(.btn-icon-xs):not(.auth-eye-btn):not(.dt-id-chip):not(.dt-page-btn):not(.dt-density-btn):not(.hud-map-btn):not(.heatmap-filter-chip):not(.pin-copy-btn):not(.modal-close-btn):not(.search-clear-btn):not(.drawer-close-btn):not(.heatmap-copy-btn):not(.legend-toggle-btn),
+  button:not(.app-lang-btn):not(.compact-btn):not(.tag-btn):not(.btn-icon-xs):not(.auth-eye-btn):not(.dt-id-chip):not(.dt-page-btn):not(.dt-density-btn):not(.hud-map-btn):not(.heatmap-filter-chip):not(.pin-copy-btn):not(.modal-close-btn):not(.search-clear-btn):not(.drawer-close-btn):not(.heatmap-copy-btn):not(.legend-toggle-btn):not(.filter-pill-btn),
   a.btn, a.rp-btn,
   input[type="checkbox"], input[type="radio"] {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  .filter-pill-btn {
+    min-height: 34px;
   }
   
   /* Compact items in nav links on small screens */
@@ -5316,6 +5321,7 @@ input, textarea, select {
     width: 100%;
   }
   .filter-pills-container {
+    flex-wrap: nowrap;
     overflow-x: auto;
     padding-bottom: 4px;
     -webkit-overflow-scrolling: touch;
@@ -5766,15 +5772,23 @@ pre, code {
     flex-direction: column;
     width: 100%;
   }
-  .ngo-manage-header-actions .btn {
+  .ngo-manage-header-actions .btn,
+  .ngo-manage-header-actions .btn-export-csv {
     width: 100%;
     justify-content: center;
   }
 
-  /* MyRequests request cards: stat row wrap */
+  /* MyRequests request cards: stat row wrap & full-width CTA */
   .ngo-req-card-stats {
     flex-wrap: wrap;
     gap: 0.375rem;
+  }
+  .ngo-req-card-footer {
+    justify-content: stretch !important;
+  }
+  .ngo-req-card-footer .btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 
@@ -6719,14 +6733,15 @@ body:has(.fab-button) .scroll-to-top-btn,
   }
 }
 
-/* Print optimization for Incident Report Analysis */
+/* Print optimization for Incident Report Analysis & Donation Details */
 @media print {
   .app-navbar-header,
   .scroll-to-top-btn,
   .breadcrumb-bar-wrap,
   .report-action-bar,
   .report-bottom-nav,
-  .fab-button {
+  .fab-button,
+  .no-print {
     display: none !important;
   }
 
@@ -7361,6 +7376,58 @@ body:has(.fab-button) .scroll-to-top-btn,
 
   .donation-kv-value {
     text-align: left;
+  }
+
+  .donation-action-right {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5rem !important;
+    width: 100%;
+  }
+
+  .donation-action-right .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .donation-primary-action {
+    grid-column: 1 / -1;
+  }
+}
+
+.donation-action-right {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.donation-audit-actor {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.pin-digit-tile {
+  width: 36px;
+  height: 44px;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: var(--shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+@media (max-width: 400px) {
+  .pin-digit-tile {
+    width: 30px;
+    height: 38px;
+    font-size: 1.05rem;
   }
 }
 

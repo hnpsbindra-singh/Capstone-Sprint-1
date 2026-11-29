@@ -323,7 +323,7 @@ const MyRequests = () => {
                     />
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+                  <div className="ngo-req-card-footer" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"

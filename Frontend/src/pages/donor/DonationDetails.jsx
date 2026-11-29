@@ -345,7 +345,7 @@ const DonationDetails = () => {
           <MdArrowBack /> Back to My Donations
         </button>
 
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="donation-action-right">
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -383,7 +383,7 @@ const DonationDetails = () => {
           {canDispatchOrEdit && (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm donation-primary-action"
               onClick={() => setDispatchOpen(true)}
               style={{ background: '#7c3aed', borderColor: '#7c3aed' }}
             >
@@ -661,14 +661,14 @@ const DonationDetails = () => {
                     fontSize: '0.8rem',
                   }}
                 >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: '200px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                       <StatusBadge status={ev.status} />
-                      <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                      <span className="donation-audit-actor" style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                         {ev.actorRole && ev.actorRole !== 'SYSTEM' ? `${ev.actorRole}: ${ev.actor}` : ev.actor || 'System'}
                       </span>
                     </div>
-                    {ev.note && <span style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>{ev.note}</span>}
+                    {ev.note && <span className="donation-audit-actor" style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>{ev.note}</span>}
                   </div>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                     {formatDateTime(ev.timestamp)}
@@ -723,26 +723,9 @@ const DonationDetails = () => {
                     flexWrap: 'wrap',
                   }}
                 >
-                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', minWidth: 0 }}>
                     {pinDigits.map((digit, i) => (
-                      <span
-                        key={i}
-                        style={{
-                          width: '36px',
-                          height: '44px',
-                          borderRadius: '8px',
-                          background: '#ffffff',
-                          border: '1px solid #cbd5e1',
-                          boxShadow: 'var(--shadow-sm)',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontSize: '1.25rem',
-                          fontWeight: 800,
-                          color: 'var(--text-primary)',
-                        }}
-                      >
+                      <span key={i} className="pin-digit-tile">
                         {digit}
                       </span>
                     ))}
@@ -750,7 +733,7 @@ const DonationDetails = () => {
 
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="btn btn-secondary btn-sm no-print"
                     onClick={() => handleCopy(donation.verificationCode, 'pin', 'Handoff PIN')}
                   >
                     {copiedKey === 'pin' ? <MdCheck style={{ color: '#16a34a' }} /> : <MdContentCopy />}
@@ -797,7 +780,7 @@ const DonationDetails = () => {
               {canDispatchOrEdit && (
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm no-print"
                   onClick={() => setDispatchOpen(true)}
                   style={{ background: '#7c3aed', color: '#ffffff', border: 'none' }}
                 >

@@ -105,7 +105,7 @@ const MyDonations = () => {
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        <div className="my-reports-header-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <div className="tooltip-wrap" data-tip="Export visible donations as CSV">
             <button className="btn-export-csv" onClick={exportToCSV} disabled={donations.length === 0}>
               <MdDownload /> Export CSV

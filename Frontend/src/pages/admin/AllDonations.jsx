@@ -141,7 +141,7 @@ const AllDonations = () => {
           </h1>
           <p className="page-subtitle">View and audit all aid contributions pledged by donors.</p>
         </div>
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        <div className="my-reports-header-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <button className="btn-export-csv" onClick={exportToCSV} disabled={donations.length === 0}>
             <MdDownload /> Export CSV
           </button>
