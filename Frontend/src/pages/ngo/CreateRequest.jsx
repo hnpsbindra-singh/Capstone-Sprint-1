@@ -3,17 +3,19 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { createRequest, getHeatmap } from '../../api/ngoApi';
 import toast from 'react-hot-toast';
-import { MdAddCircle, MdMyLocation, MdArrowBack, MdWarning, MdMap, MdFlood, MdLocationOn } from 'react-icons/md';
+import { MdAddCircle, MdMyLocation, MdArrowBack, MdWarning, MdMap, MdFlood, MdLocationOn, MdLock } from 'react-icons/md';
 
 const CreateRequest = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { getUserId } = useAuth();
+  const { getUserId, getUsername, refreshUser } = useAuth();
 
   const heatmapContext = location.state?.fromHeatmap || null;
+  const initialEmail = (getUsername() || '').trim();
 
   const [activeFloodZones, setActiveFloodZones] = useState([]);
   const [selectedZoneIndex, setSelectedZoneIndex] = useState('');
+  const [registeredEmail, setRegisteredEmail] = useState(initialEmail);
 
   const [formData, setFormData] = useState({
     title: heatmapContext ? `Emergency Relief: Flood Zone (${heatmapContext.latitude.toFixed(3)}, ${heatmapContext.longitude.toFixed(3)})` : '',
@@ -21,7 +23,7 @@ const CreateRequest = () => {
     resourceNeeded: '',
     quantityNeeded: '',
     deliveryAddress: '',
-    contactEmail: '',
+    contactEmail: initialEmail,
     contactPhone: '',
     latitude: heatmapContext ? String(heatmapContext.latitude) : '',
     longitude: heatmapContext ? String(heatmapContext.longitude) : ''
@@ -29,6 +31,20 @@ const CreateRequest = () => {
 
   const [loading, setLoading] = useState(false);
   const [gettingLocation, setGettingLocation] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const syncNgoEmail = async () => {
+      const me = await refreshUser();
+      const canonical = (me?.username || getUsername() || '').trim();
+      if (active && canonical) {
+        setRegisteredEmail(canonical);
+        setFormData((prev) => ({ ...prev, contactEmail: canonical }));
+      }
+    };
+    syncNgoEmail();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const fetchZones = async () => {
@@ -75,6 +91,7 @@ const CreateRequest = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (name === 'contactEmail') return;
     setFormData((prev) => ({
       ...prev,
       [name]: value
@@ -141,8 +158,9 @@ const CreateRequest = () => {
       return;
     }
 
-    if (!formData.contactEmail.trim()) {
-      toast.error('Please provide an official contact email for donors');
+    const canonicalEmail = (registeredEmail || getUsername() || '').trim();
+    if (!canonicalEmail) {
+      toast.error('Registered NGO email unavailable. Please log in again.');
       return;
     }
 
@@ -160,7 +178,7 @@ const CreateRequest = () => {
       resourceNeeded: formData.resourceNeeded.trim(),
       quantityNeeded: qty,
       deliveryAddress: formData.deliveryAddress.trim(),
-      contactEmail: formData.contactEmail.trim(),
+      contactEmail: canonicalEmail,
       contactPhone: formData.contactPhone.trim(),
       latitude: latNum,
       longitude: lngNum
@@ -329,19 +347,50 @@ const CreateRequest = () => {
               {/* Contact Email & Phone */}
               <div className="grid-2 ngo-form-row-2">
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" htmlFor="contactEmail">
-                    NGO Contact Email <span style={{ color: 'var(--color-critical)' }}>*</span>
+                  <label
+                    className="form-label"
+                    htmlFor="contactEmail"
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}
+                  >
+                    <span>
+                      NGO Contact Email <span style={{ color: 'var(--color-critical)' }}>*</span>
+                    </span>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        color: '#475569',
+                        background: '#e2e8f0',
+                        padding: '2px 7px',
+                        borderRadius: '9999px',
+                      }}
+                    >
+                      <MdLock size={11} /> Registered Account
+                    </span>
                   </label>
                   <input
                     id="contactEmail"
                     name="contactEmail"
                     type="email"
                     className="form-input"
-                    placeholder="e.g. contact@helpcare-ngo.org"
-                    value={formData.contactEmail}
-                    onChange={handleChange}
+                    value={registeredEmail || formData.contactEmail}
+                    readOnly
+                    aria-readonly="true"
+                    style={{
+                      backgroundColor: '#f1f5f9',
+                      borderColor: '#cbd5e1',
+                      color: '#475569',
+                      cursor: 'not-allowed',
+                      fontWeight: 600,
+                    }}
                     required
                   />
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.3rem' }}>
+                    Auto-fetched from your registered NGO account and locked.
+                  </div>
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>

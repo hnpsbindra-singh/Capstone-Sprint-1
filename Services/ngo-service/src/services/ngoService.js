@@ -64,6 +64,17 @@ class NgoService {
       }
     }
 
+    // Always resolve and enforce the NGO's registered email from Auth Service / JWT subject
+    let registeredEmail = String(ngoId || '').toLowerCase().trim();
+    try {
+      const ngoUser = await authClient.getUserByUsername(ngoId);
+      if (ngoUser?.username) {
+        registeredEmail = String(ngoUser.username).toLowerCase().trim();
+      }
+    } catch (authErr) {
+      console.warn('[NGO Service] Using authenticated JWT subject as registered email:', authErr.message);
+    }
+
     const ngoRequest = new NgoRequest({
       ngoId,
       title,
@@ -72,7 +83,7 @@ class NgoService {
       quantityNeeded: Number(quantityNeeded),
       quantityReceived: 0,
       deliveryAddress: deliveryAddress?.trim() || 'Central NGO Regional Camp',
-      contactEmail: contactEmail?.trim() || ngoId,
+      contactEmail: registeredEmail,
       contactPhone: contactPhone?.trim() || '',
       status: 'OPEN',
       location: {
