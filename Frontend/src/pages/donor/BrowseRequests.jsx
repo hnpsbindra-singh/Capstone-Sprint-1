@@ -93,10 +93,19 @@ const BrowseRequests = () => {
     };
   }, [selectedRequest]);
 
+  const getOpenUnits = (req) => {
+    const needed = Number(req?.quantityNeeded) || 0;
+    if (req?.remainingAvailable !== undefined) {
+      return Math.max(0, Number(req.remainingAvailable) || 0);
+    }
+    const allocated = (Number(req?.quantityReceived) || 0) + (Number(req?.quantityCommitted) || 0) + (Number(req?.quantityPledged) || 0);
+    return Math.max(0, needed - allocated);
+  };
+
   const handleOpenModal = (req) => {
     setSelectedRequest(req);
     setItemName(req.resourceNeeded || req.title || '');
-    const remaining = Math.max(1, (req.quantityNeeded || 0) - (req.quantityReceived || 0));
+    const remaining = Math.max(1, getOpenUnits(req));
     setQuantity(String(remaining));
   };
 
@@ -112,11 +121,14 @@ const BrowseRequests = () => {
     if (!selectedRequest) return;
     if (!itemName.trim()) { toast.error('Item name is required'); return; }
     const parsedQty = Number(quantity);
-    if (isNaN(parsedQty) || parsedQty <= 0) { toast.error('Please enter a valid positive quantity'); return; }
+    if (isNaN(parsedQty) || !Number.isInteger(parsedQty) || parsedQty <= 0) {
+      toast.error('Please enter a valid positive whole quantity');
+      return;
+    }
 
-    const remaining = (selectedRequest.quantityNeeded || 0) - (selectedRequest.quantityReceived || 0);
+    const remaining = getOpenUnits(selectedRequest);
     if (selectedRequest.quantityNeeded && parsedQty > remaining) {
-      toast.error(`Donation quantity cannot exceed remaining required amount (${remaining} units)`);
+      toast.error(`Donation quantity cannot exceed available open units (${remaining} left)`);
       return;
     }
 
@@ -217,8 +229,8 @@ const BrowseRequests = () => {
         || (req.deliveryAddress || '').toLowerCase().includes(q);
 
       const needed   = req.quantityNeeded   || 0;
-      const received = req.quantityReceived || 0;
-      const fulfilled = needed > 0 && received >= needed;
+      const openUnits = getOpenUnits(req);
+      const fulfilled = needed > 0 && openUnits === 0;
 
       if (filterStatus === 'OPEN' && fulfilled) return false;
       if (filterStatus === 'FULFILLED' && !fulfilled) return false;
@@ -398,8 +410,8 @@ const BrowseRequests = () => {
         <div style={{ display: 'flex', gap: '0.875rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
           {[
             { label: 'Total Requests', value: requests.length, icon: <MdInventory />, color: '#0284c7' },
-            { label: 'Open',           value: requests.filter(r => (r.quantityReceived || 0) < (r.quantityNeeded || 1)).length, icon: <MdFireTruck />, color: '#ea580c' },
-            { label: 'Fulfilled',      value: requests.filter(r => (r.quantityReceived || 0) >= (r.quantityNeeded || 1)).length, icon: <MdCheckCircle />, color: '#059669' },
+            { label: 'Open',           value: requests.filter(r => getOpenUnits(r) > 0).length, icon: <MdFireTruck />, color: '#ea580c' },
+            { label: 'Fully Pledged',  value: requests.filter(r => getOpenUnits(r) === 0).length, icon: <MdCheckCircle />, color: '#059669' },
           ].map(s => (
             <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.5rem 1rem' }}>
               <span style={{ color: s.color, fontSize: '1.1rem' }}>{s.icon}</span>
@@ -464,17 +476,18 @@ const BrowseRequests = () => {
             {paged.map((req, index) => {
               const needed    = req.quantityNeeded   || 0;
               const received  = req.quantityReceived || 0;
-              const remaining = Math.max(0, needed - received);
+              const inFlight  = (req.quantityCommitted || 0) + (req.quantityPledged || 0);
+              const remaining = getOpenUnits(req);
               const pct       = needed > 0 ? Math.min(100, Math.round((received / needed) * 100)) : 0;
-              const fulfilled = remaining === 0;
-              const urgency   = getUrgency(100 - pct); // urgency based on how much is still needed
+              const fullyAllocated = remaining === 0;
+              const urgency   = getUrgency(needed > 0 ? Math.round((remaining / needed) * 100) : 0);
 
               return (
                 <div
                   key={req.id || req._id || req.ngoRequestId || index}
                   style={{
                     background: '#ffffff',
-                    border: `1.5px solid ${fulfilled ? 'rgba(5,150,105,0.3)' : 'var(--border-subtle)'}`,
+                    border: `1.5px solid ${fullyAllocated ? 'rgba(5,150,105,0.3)' : 'var(--border-subtle)'}`,
                     borderRadius: 'var(--radius-lg)',
                     padding: '1.375rem',
                     display: 'flex',
@@ -489,16 +502,16 @@ const BrowseRequests = () => {
                   onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 12px rgba(15,23,42,0.06)'; }}
                 >
                   {/* Top colored accent strip */}
-                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: fulfilled ? 'linear-gradient(90deg,#34d399,#059669)' : getProgressColor(pct) }} />
+                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: fullyAllocated ? 'linear-gradient(90deg,#34d399,#059669)' : getProgressColor(pct) }} />
 
                   {/* Title row + urgency badge */}
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem', paddingTop: '0.25rem' }}>
                     <h3 style={{ fontSize: '1.0rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.35, flex: 1 }}>
                       {req.title || 'NGO Relief Request'}
                     </h3>
-                    {fulfilled ? (
+                    {fullyAllocated ? (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', background: 'rgba(5,150,105,0.1)', color: '#059669', border: '1px solid rgba(5,150,105,0.3)', padding: '2px 8px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                        <MdCheckCircle size={11} /> FULFILLED
+                        <MdCheckCircle size={11} /> {received >= needed ? 'DELIVERED' : 'ALL PLEDGED'}
                       </span>
                     ) : (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', background: urgency.bg, color: urgency.color, border: `1px solid ${urgency.border}`, padding: '2px 8px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
@@ -551,26 +564,30 @@ const BrowseRequests = () => {
                   {/* Progress section */}
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.79rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
-                      <span>Fulfilled: <strong style={{ color: 'var(--text-primary)' }}>{pct}%</strong></span>
-                      <span style={{ color: 'var(--text-muted)' }}>{received} / {needed} units</span>
+                      <span>Delivered: <strong style={{ color: 'var(--text-primary)' }}>{pct}%</strong></span>
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        {received} / {needed} received{inFlight > 0 ? ` (${inFlight} pledged)` : ''}
+                      </span>
                     </div>
                     <div style={{ height: '7px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden' }}>
                       <div style={{ height: '100%', width: `${pct}%`, background: getProgressColor(pct), borderRadius: '99px', transition: 'width 0.5s ease' }} />
                     </div>
-                    <div style={{ fontSize: '0.75rem', marginTop: '0.4rem', fontWeight: 600, color: fulfilled ? '#059669' : remaining > 0 ? '#ea580c' : 'var(--text-muted)' }}>
-                      {fulfilled ? '✅ Goal fully reached!' : `${remaining} units still needed`}
+                    <div style={{ fontSize: '0.75rem', marginTop: '0.4rem', fontWeight: 600, color: fullyAllocated ? '#059669' : '#ea580c' }}>
+                      {fullyAllocated
+                        ? (received >= needed ? 'Goal physically delivered!' : 'All needed units currently pledged / in transit')
+                        : `${remaining} units still needed`}
                     </div>
                   </div>
 
                   {/* Donate button */}
                   <div className="browse-card-footer" style={{ marginTop: 'auto', display: 'flex' }}>
                     <button
-                      className={fulfilled ? 'btn btn-secondary btn-block' : 'btn btn-primary btn-block'}
-                      onClick={() => !fulfilled && handleOpenModal(req)}
-                      disabled={fulfilled}
+                      className={fullyAllocated ? 'btn btn-secondary btn-block' : 'btn btn-primary btn-block'}
+                      onClick={() => !fullyAllocated && handleOpenModal(req)}
+                      disabled={fullyAllocated}
                     >
-                      {fulfilled
-                        ? <><MdCheckCircle /> Goal Reached</>
+                      {fullyAllocated
+                        ? <><MdCheckCircle /> {received >= needed ? 'Goal Reached' : 'Fully Pledged'}</>
                         : <><MdVolunteerActivism /> Donate Now</>
                       }
                     </button>
@@ -662,7 +679,7 @@ const BrowseRequests = () => {
                   Quantity{' '}
                   {selectedRequest.quantityNeeded && (
                     <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 400 }}>
-                      (max remaining: {Math.max(0, (selectedRequest.quantityNeeded || 0) - (selectedRequest.quantityReceived || 0))})
+                      (max available: {getOpenUnits(selectedRequest)})
                     </span>
                   )}
                 </label>
@@ -670,7 +687,7 @@ const BrowseRequests = () => {
                   id="donate-qty"
                   type="number"
                   min="1"
-                  max={selectedRequest.quantityNeeded ? Math.max(1, selectedRequest.quantityNeeded - (selectedRequest.quantityReceived || 0)) : undefined}
+                  max={selectedRequest.quantityNeeded ? Math.max(1, getOpenUnits(selectedRequest)) : undefined}
                   className="form-input"
                   value={quantity}
                   onChange={e => setQuantity(e.target.value)}

@@ -42,6 +42,26 @@ class DonorController {
     }
   }
 
+  async cancel(req, res, next) {
+    try {
+      const { id } = req.params;
+      const { reason } = req.body || {};
+      const updated = await donorService.cancelDonation(id, req.user.username, reason);
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async resendEmail(req, res, next) {
+    try {
+      const result = await donorService.resendConfirmationEmail(req.params.id, req.user.username);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async getMyDonations(req, res, next) {
     try {
       const donations = await donorService.getMyDonations(req.user.username);
@@ -55,6 +75,35 @@ class DonorController {
     try {
       const heatmap = await donorService.getHeatmap();
       res.json(heatmap);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  // ─── Notifications Endpoints ──────────────────────────────────────────────
+
+  async getNotifications(req, res, next) {
+    try {
+      const result = await donorService.getNotifications(req.user.username);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async markNotificationRead(req, res, next) {
+    try {
+      const updated = await donorService.markNotificationRead(req.params.id, req.user.username);
+      res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async markAllNotificationsRead(req, res, next) {
+    try {
+      const result = await donorService.markAllNotificationsRead(req.user.username);
+      res.json(result);
     } catch (err) {
       next(err);
     }
@@ -83,9 +132,18 @@ class DonorController {
 
   async updateInternalDonationStatus(req, res, next) {
     try {
-      const { status } = req.body;
-      const donation = await donorService.updateDonationStatus(req.params.id, status);
+      const { status, ...extraFields } = req.body || {};
+      const donation = await donorService.updateDonationStatus(req.params.id, status, extraFields);
       res.json(donation);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async createInternalNotification(req, res, next) {
+    try {
+      const created = await donorService.createNotification(req.body);
+      res.status(201).json(created || { ok: true });
     } catch (err) {
       next(err);
     }

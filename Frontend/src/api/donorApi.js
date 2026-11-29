@@ -24,3 +24,28 @@ export const dispatchDonation = async (id, dispatchData) => {
   const response = await API.put(`/api/donor/donations/${id}/dispatch`, dispatchData);
   return response.data;
 };
+
+export const cancelDonation = async (id, reason = '') => {
+  const response = await API.put(`/api/donor/donations/${id}/cancel`, { reason });
+  return response.data;
+};
+
+export const resendDonationEmail = async (id) => {
+  const response = await API.post(`/api/donor/donations/${id}/resend-email`);
+  return response.data;
+};
+
+export const getNotifications = async () => {
+  const response = await API.get('/api/donor/notifications');
+  return response.data;
+};
+
+export const markNotificationRead = async (id) => {
+  const response = await API.put(`/api/donor/notifications/${id}/read`);
+  return response.data;
+};
+
+export const markAllNotificationsRead = async () => {
+  const response = await API.put('/api/donor/notifications/read-all');
+  return response.data;
+};

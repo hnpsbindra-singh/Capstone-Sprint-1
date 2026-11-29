@@ -295,12 +295,22 @@ const MyRequests = () => {
 
                 {/* Progress Bar & Quantity Text */}
                 <div style={{ marginTop: '0.5rem', paddingTop: '1rem', borderTop: '1px solid var(--border-subtle)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', fontSize: '0.875rem' }}>
-                    <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Fulfillment Progress</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', fontSize: '0.875rem', flexWrap: 'wrap', gap: '0.25rem' }}>
+                    <span style={{ color: 'var(--text-secondary)', fontWeight: 500 }}>Physical Delivery Progress</span>
                     <span style={{ fontWeight: 700, color: percentage === 100 ? 'var(--color-delivered)' : 'var(--text-primary)' }}>
-                      {received}/{needed} received ({percentage}%)
+                      {received}/{needed} delivered ({percentage}%)
                     </span>
                   </div>
+                  {(req.quantityCommitted > 0 || req.quantityPledged > 0) && (
+                    <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', fontSize: '0.76rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
+                      {req.quantityCommitted > 0 && (
+                        <span>In transit / accepted: <strong style={{ color: '#0284c7' }}>{req.quantityCommitted}</strong></span>
+                      )}
+                      {req.quantityPledged > 0 && (
+                        <span>Pending review: <strong style={{ color: '#d97706' }}>{req.quantityPledged}</strong></span>
+                      )}
+                    </div>
+                  )}
                   <div className="progress-bar-container">
                     <div
                       className="progress-bar-fill"

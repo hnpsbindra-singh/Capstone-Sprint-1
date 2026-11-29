@@ -25,6 +25,11 @@ class DonorClient {
     const res = await this.client.put(`/api/donor/internal/donations/${id}/status`, payload);
     return res.data;
   }
+
+  async createNotification(payload) {
+    const res = await this.client.post('/api/donor/internal/notifications', payload);
+    return res.data;
+  }
 }
 
 module.exports = new DonorClient();

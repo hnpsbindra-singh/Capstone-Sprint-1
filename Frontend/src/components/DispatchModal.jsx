@@ -3,8 +3,13 @@ import { dispatchDonation } from '../api/donorApi';
 import toast from 'react-hot-toast';
 import { MdClose, MdLocalShipping, MdVpnKey } from 'react-icons/md';
 
+const toLocalDatetimeInputValue = (date = new Date()) => {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
 /**
- * Shared modal for submitting courier/drop-off dispatch details on an ACCEPTED donation.
+ * Shared modal for submitting or updating courier/drop-off dispatch details.
  */
 const DispatchModal = ({ donation, onClose, onSuccess }) => {
   const [submitting, setSubmitting] = useState(false);
@@ -41,12 +46,31 @@ const DispatchModal = ({ donation, onClose, onSuccess }) => {
 
   if (!donation) return null;
 
+  const isUpdate = (donation.status || '').toUpperCase() === 'DISPATCHED';
+  const minEta = toLocalDatetimeInputValue(new Date());
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const donationId = donation.id || donation._id || donation.donationId;
-    if (form.deliveryMethod === 'COURIER' && !form.carrier.trim() && !form.trackingNumber.trim()) {
-      toast.error('Please enter a carrier or tracking number for courier shipment.');
-      return;
+
+    if (form.deliveryMethod === 'COURIER') {
+      if (!form.carrier.trim()) {
+        toast.error('Please enter the courier or carrier name.');
+        return;
+      }
+      const cleanTrack = form.trackingNumber.trim();
+      if (cleanTrack.length < 3 || cleanTrack.toUpperCase() === 'N/A') {
+        toast.error('Please enter a valid tracking / consignment number (at least 3 characters).');
+        return;
+      }
+    }
+
+    if (form.estimatedArrival) {
+      const etaMs = new Date(form.estimatedArrival).getTime();
+      if (Number.isNaN(etaMs) || etaMs < Date.now() - 5 * 60 * 1000) {
+        toast.error('Estimated arrival time cannot be in the past.');
+        return;
+      }
     }
 
     try {
@@ -54,15 +78,15 @@ const DispatchModal = ({ donation, onClose, onSuccess }) => {
       const updated = await dispatchDonation(donationId, {
         deliveryMethod: form.deliveryMethod,
         carrier: form.carrier.trim() || (form.deliveryMethod === 'SELF_DROPOFF' ? 'Self Drop-off' : 'Volunteer Fleet'),
-        trackingNumber: form.trackingNumber.trim() || 'N/A',
+        trackingNumber: form.deliveryMethod === 'COURIER' ? form.trackingNumber.trim() : form.trackingNumber.trim(),
         estimatedArrival: form.estimatedArrival || '',
       });
-      toast.success('Supplies dispatched successfully! Tracking details attached.');
+      toast.success(isUpdate ? 'Shipment tracking & ETA updated!' : 'Supplies dispatched! Tracking details attached.');
       if (onSuccess) await onSuccess(updated);
       onClose();
     } catch (err) {
       console.error('Dispatch error:', err);
-      toast.error(err.response?.data?.message || 'Failed to dispatch donation');
+      toast.error(err.response?.data?.message || err.response?.data?.error || 'Failed to update dispatch details');
     } finally {
       setSubmitting(false);
     }
@@ -131,7 +155,7 @@ const DispatchModal = ({ donation, onClose, onSuccess }) => {
           </div>
           <div>
             <h2 id="dispatch-modal-title" style={{ fontSize: '1.125rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '2px' }}>
-              Dispatch Relief Shipment
+              {isUpdate ? 'Update Shipment Tracking & ETA' : 'Dispatch Relief Shipment'}
             </h2>
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', fontWeight: 600 }}>
               {donation.quantity} units &middot; {donation.itemName || donation.item || 'Relief Item'}
@@ -160,7 +184,7 @@ const DispatchModal = ({ donation, onClose, onSuccess }) => {
             <>
               <div className="form-group">
                 <label className="form-label" htmlFor="dispatch-carrier">
-                  Courier / Carrier Name
+                  Courier / Carrier Name <span style={{ color: 'var(--color-critical)' }}>*</span>
                 </label>
                 <input
                   id="dispatch-carrier"
@@ -169,11 +193,12 @@ const DispatchModal = ({ donation, onClose, onSuccess }) => {
                   placeholder="e.g. BlueDart, Delhivery, DTDC, India Post, FedEx"
                   value={form.carrier}
                   onChange={(e) => setForm((prev) => ({ ...prev, carrier: e.target.value }))}
+                  required
                 />
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="dispatch-tracking">
-                  Tracking / Consignment Number
+                  Tracking / Consignment Number <span style={{ color: 'var(--color-critical)' }}>*</span>
                 </label>
                 <input
                   id="dispatch-tracking"
@@ -183,6 +208,7 @@ const DispatchModal = ({ donation, onClose, onSuccess }) => {
                   value={form.trackingNumber}
                   onChange={(e) => setForm((prev) => ({ ...prev, trackingNumber: e.target.value }))}
                   style={{ fontFamily: "'JetBrains Mono', monospace" }}
+                  required
                 />
               </div>
             </>
@@ -209,6 +235,7 @@ const DispatchModal = ({ donation, onClose, onSuccess }) => {
             <input
               id="dispatch-eta"
               type="datetime-local"
+              min={minEta}
               className="form-input"
               value={form.estimatedArrival}
               onChange={(e) => setForm((prev) => ({ ...prev, estimatedArrival: e.target.value }))}
@@ -248,7 +275,7 @@ const DispatchModal = ({ donation, onClose, onSuccess }) => {
               disabled={submitting}
               style={{ background: '#7c3aed', borderColor: '#7c3aed', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              {submitting ? 'Updating...' : 'Confirm Dispatch'}
+              {submitting ? 'Saving...' : isUpdate ? 'Save Tracking Update' : 'Confirm Dispatch'}
             </button>
           </div>
         </form>

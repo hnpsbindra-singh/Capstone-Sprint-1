@@ -18,6 +18,11 @@ class NgoClient {
     const res = await this.client.get('/api/ngo/internal/requests');
     return res.data;
   }
+
+  async syncRequestStats(id) {
+    const res = await this.client.post(`/api/ngo/internal/requests/${id}/sync`);
+    return res.data;
+  }
 }
 
 module.exports = new NgoClient();

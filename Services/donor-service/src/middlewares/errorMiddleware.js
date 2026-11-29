@@ -4,7 +4,7 @@ function errorHandler(err, req, res, next) {
   const statusCode = err.statusCode || (err.response?.status) || 500;
   const message = err.message || err.response?.data?.error || 'Internal Server Error';
 
-  res.status(statusCode).json({ error: message });
+  res.status(statusCode).json({ error: message, message });
 }
 
 function notFoundHandler(req, res) {

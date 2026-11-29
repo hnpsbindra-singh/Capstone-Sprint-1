@@ -35,10 +35,13 @@ API.interceptors.response.use(
         localStorage.clear();
         window.location.href = '/login';
       } else if (error.response.status === 429) {
+        const isVictimRoute = error.config?.url?.includes('/api/victim');
+        const serverMsg = error.response.data?.message || error.response.data?.error;
         const rateLimitMsg =
+          (!isVictimRoute && serverMsg) ||
           'Limit reached: Maximum 5 flood reports allowed per hour. Please wait before submitting again.';
         toast.error(rateLimitMsg, {
-          id: 'submit-report',
+          id: isVictimRoute ? 'submit-report' : 'rate-limit',
           duration: 7000,
           icon: '⏳'
         });

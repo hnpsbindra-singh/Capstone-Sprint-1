@@ -181,7 +181,7 @@ const AllDonations = () => {
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
-            {['ALL', 'PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED'].map((status) => (
+            {['ALL', 'PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED', 'REJECTED', 'CANCELLED', 'EXPIRED'].map((status) => (
               <button
                 key={status}
                 className={`filter-pill-btn ${filterStatus === status ? 'active' : ''}`}

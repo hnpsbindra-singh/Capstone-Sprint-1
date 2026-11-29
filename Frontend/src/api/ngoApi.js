@@ -30,8 +30,17 @@ export const acceptDonation = async (donationId) => {
   return response.data;
 };
 
-export const deliverDonation = async (donationId, verificationCode = '') => {
-  const response = await API.post(`/api/ngo/donations/${donationId}/verify-receipt`, { verificationCode });
+export const rejectDonation = async (donationId, reason) => {
+  const response = await API.post(`/api/ngo/donations/${donationId}/reject`, { reason });
+  return response.data;
+};
+
+export const deliverDonation = async (donationId, payloadOrCode = '') => {
+  const body =
+    typeof payloadOrCode === 'string'
+      ? { verificationCode: payloadOrCode }
+      : payloadOrCode || {};
+  const response = await API.post(`/api/ngo/donations/${donationId}/verify-receipt`, body);
   return response.data;
 };
 

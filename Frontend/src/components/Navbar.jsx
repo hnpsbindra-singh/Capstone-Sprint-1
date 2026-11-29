@@ -1,15 +1,18 @@
-import React, { useState, useEffect, useContext, useRef } from 'react';
+import React, { useState, useEffect, useContext, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { NavLink, Link, useLocation } from 'react-router-dom';
+import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   MdMenu, 
   MdClose, 
   MdLogout,
   MdArrowForward,
-  MdOpenInNew
+  MdOpenInNew,
+  MdNotificationsNone,
+  MdDoneAll
 } from 'react-icons/md';
 import { AuthContext, useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { getNotifications, markNotificationRead, markAllNotificationsRead } from '../api/donorApi';
 
 const getNavItems = (t) => ({
   VICTIM: [
@@ -66,8 +69,13 @@ const getInitials = (name, role) => {
 
 const Navbar = () => {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const closeBtnRef = useRef(null);
+  const notifRef = useRef(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const { t, lang, changeLanguage } = useLanguage();
 
   let auth = {};
@@ -102,9 +110,64 @@ const Navbar = () => {
   const navItemsMap = getNavItems(t);
   const navLinks = isUnapprovedNgo ? [] : (navItemsMap[rawRole] || navItemsMap.VICTIM);
 
-  // Auto-close mobile drawer on route changes
+  const fetchNotifs = useCallback(async () => {
+    if (isUnapprovedNgo || !localStorage.getItem('token')) return;
+    try {
+      const res = await getNotifications();
+      setNotifications(Array.isArray(res?.items) ? res.items : []);
+      setUnreadCount(Number(res?.unreadCount) || 0);
+    } catch {
+      // Silent failure for background polling
+    }
+  }, [isUnapprovedNgo]);
+
+  useEffect(() => {
+    fetchNotifs();
+    const timer = setInterval(fetchNotifs, 30000);
+    return () => clearInterval(timer);
+  }, [fetchNotifs, location.pathname]);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [notifOpen]);
+
+  const handleNotificationClick = async (item) => {
+    setNotifOpen(false);
+    if (!item.read && item._id) {
+      setNotifications((prev) => prev.map((n) => (n._id === item._id ? { ...n, read: true } : n)));
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+      markNotificationRead(item._id).catch(() => {});
+    }
+    if (item.link) navigate(item.link);
+  };
+
+  const handleMarkAllRead = async () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setUnreadCount(0);
+    markAllNotificationsRead().catch(() => {});
+  };
+
+  const formatNotifAge = (ts) => {
+    if (!ts) return '';
+    const min = Math.floor((Date.now() - Number(ts)) / 60000);
+    if (min < 1) return 'just now';
+    if (min < 60) return `${min}m`;
+    const hr = Math.floor(min / 60);
+    if (hr < 24) return `${hr}h`;
+    return `${Math.floor(hr / 24)}d`;
+  };
+
+  // Auto-close mobile drawer & notification dropdown on route changes
   useEffect(() => {
     setMobileOpen(false);
+    setNotifOpen(false);
   }, [location.pathname]);
 
   // Lock background scroll and move focus into drawer when open
@@ -122,7 +185,10 @@ const Navbar = () => {
   // Close drawer on Escape key or when window resizes to desktop
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setMobileOpen(false);
+      if (e.key === 'Escape') {
+        setMobileOpen(false);
+        setNotifOpen(false);
+      }
     };
     const handleResize = () => {
       if (window.innerWidth > 960) setMobileOpen(false);
@@ -612,6 +678,91 @@ const Navbar = () => {
         .app-drawer-landing-link:hover {
           color: #09090b;
         }
+
+        /* Notification Bell & Dropdown */
+        .app-notif-wrap {
+          position: relative;
+        }
+        .app-notif-btn {
+          position: relative;
+          width: 34px;
+          height: 34px;
+          border-radius: 9999px;
+          background: #fafafa;
+          border: 1px solid #e4e4e7;
+          color: #09090b;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          transition: all 140ms ease;
+          min-height: unset !important;
+          min-width: unset !important;
+        }
+        .app-notif-btn:hover {
+          background: #f4f4f5;
+        }
+        .app-notif-badge {
+          position: absolute;
+          top: -3px;
+          right: -3px;
+          min-width: 16px;
+          height: 16px;
+          padding: 0 4px;
+          border-radius: 9999px;
+          background: #dc2626;
+          color: #ffffff;
+          font-size: 0.625rem;
+          font-weight: 800;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          border: 2px solid #ffffff;
+        }
+        .app-notif-popover {
+          position: absolute;
+          top: calc(100% + 10px);
+          right: 0;
+          width: min(360px, calc(100vw - 24px));
+          background: #ffffff;
+          border: 1px solid #e4e4e7;
+          border-radius: 14px;
+          box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+          z-index: 1200;
+          overflow: hidden;
+          animation: fadeInScale 0.15s ease;
+        }
+        .app-notif-header {
+          padding: 0.75rem 1rem;
+          border-bottom: 1px solid #e4e4e7;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          background: #fafafa;
+        }
+        .app-notif-list {
+          max-height: 340px;
+          overflow-y: auto;
+        }
+        .app-notif-item {
+          width: 100%;
+          text-align: left;
+          background: #ffffff;
+          border: none;
+          border-bottom: 1px solid #f4f4f5;
+          padding: 0.75rem 1rem;
+          cursor: pointer;
+          display: flex;
+          flex-direction: column;
+          gap: 3px;
+          transition: background 120ms ease;
+        }
+        .app-notif-item.unread {
+          background: #f0f9ff;
+        }
+        .app-notif-item:hover {
+          background: #f4f4f5;
+        }
       `}</style>
 
       {/* ─── DESKTOP & MOBILE TOP HEADER BAR ─── */}
@@ -667,6 +818,92 @@ const Navbar = () => {
 
           {/* Right Action Matrix */}
           <div className="app-right-actions">
+            {/* Notifications Bell */}
+            {!isUnapprovedNgo && (
+              <div className="app-notif-wrap" ref={notifRef}>
+                <button
+                  type="button"
+                  className="app-notif-btn compact-btn"
+                  onClick={() => {
+                    const next = !notifOpen;
+                    setNotifOpen(next);
+                    if (next) fetchNotifs();
+                  }}
+                  aria-label="Toggle notifications"
+                  aria-expanded={notifOpen}
+                  title="Notifications"
+                >
+                  <MdNotificationsNone size={19} />
+                  {unreadCount > 0 && (
+                    <span className="app-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="app-notif-popover" role="region" aria-label="Notifications">
+                    <div className="app-notif-header">
+                      <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#09090b' }}>
+                        Activity Alerts {unreadCount > 0 ? `(${unreadCount})` : ''}
+                      </span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          className="compact-btn"
+                          onClick={handleMarkAllRead}
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            color: '#0284c7',
+                            fontSize: '0.74rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '3px',
+                            padding: '2px 4px',
+                          }}
+                        >
+                          <MdDoneAll size={13} /> Mark all read
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="app-notif-list">
+                      {notifications.length === 0 ? (
+                        <div style={{ padding: '1.5rem 1rem', textAlign: 'center', fontSize: '0.8rem', color: '#71717a' }}>
+                          No notifications yet. Donation updates and alerts will appear here.
+                        </div>
+                      ) : (
+                        notifications.map((item) => (
+                          <button
+                            key={item._id || item.createdAt}
+                            type="button"
+                            className={`app-notif-item compact-btn ${item.read ? '' : 'unread'}`}
+                            onClick={() => handleNotificationClick(item)}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
+                              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#09090b' }}>
+                                {!item.read && (
+                                  <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: '#0284c7', marginRight: '6px', verticalAlign: 'middle' }} />
+                                )}
+                                {item.title}
+                              </span>
+                              <span style={{ fontSize: '0.7rem', color: '#71717a', flexShrink: 0 }}>
+                                {formatNotifAge(item.createdAt)}
+                              </span>
+                            </div>
+                            <span style={{ fontSize: '0.76rem', color: '#52525b', lineHeight: 1.4 }}>
+                              {item.message}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Language Switcher */}
             <div className="app-lang-switcher" title="Select Interface Language">
               <button

@@ -4,7 +4,46 @@ const authClient = require('../clients/authClient');
 const victimClient = require('../clients/victimClient');
 const emailService = require('./emailService');
 
+const DISPATCH_SLA_MS = 48 * 60 * 60 * 1000; // 48 hours to dispatch after acceptance
+const MAX_PIN_ATTEMPTS = 5;
+const PIN_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+
 class NgoService {
+  /**
+   * Recompute quantityPledged, quantityCommitted, quantityReceived and OPEN/COMPLETED status from live Donations
+   */
+  async syncRequestStats(requestId) {
+    const ngoRequest = await NgoRequest.findById(requestId);
+    if (!ngoRequest) return null;
+
+    const donations = await donorClient.getDonationsForRequests([String(requestId)]);
+    const list = Array.isArray(donations) ? donations : [];
+
+    let quantityPledged = 0;
+    let quantityCommitted = 0;
+    let quantityReceived = 0;
+
+    for (const d of list) {
+      const st = (d.status || '').toUpperCase();
+      const qty = Number(d.quantity) || 0;
+      if (st === 'PENDING') {
+        quantityPledged += qty;
+      } else if (st === 'ACCEPTED' || st === 'DISPATCHED') {
+        quantityCommitted += qty;
+      } else if (st === 'DELIVERED') {
+        const received = d.deliveredQuantity != null ? Number(d.deliveredQuantity) : qty;
+        quantityReceived += Math.max(0, received);
+      }
+    }
+
+    ngoRequest.quantityPledged = quantityPledged;
+    ngoRequest.quantityCommitted = quantityCommitted;
+    ngoRequest.quantityReceived = quantityReceived;
+    ngoRequest.status = quantityReceived >= (Number(ngoRequest.quantityNeeded) || 1) ? 'COMPLETED' : 'OPEN';
+
+    return ngoRequest.save();
+  }
+
   /**
    * Create a new NGO resource relief request
    */
@@ -17,7 +56,6 @@ class NgoService {
       latitude,
       longitude,
       deliveryAddress,
-      contactEmail,
       contactPhone,
     },
     ngoId
@@ -31,7 +69,6 @@ class NgoService {
     const reqLat = Number(latitude);
     const reqLon = Number(longitude);
 
-    // Enforce that requests can only be created for verified flood hazard areas
     let activeFloodZones = [];
     try {
       activeFloodZones = await victimClient.getHeatmap();
@@ -40,7 +77,7 @@ class NgoService {
     }
 
     if (Array.isArray(activeFloodZones) && activeFloodZones.length > 0) {
-      const MAX_DISTANCE_KM = 30; // Radius within which request is valid
+      const MAX_DISTANCE_KM = 30;
       const calculateDistance = (lat1, lon1, lat2, lon2) => {
         const R = 6371;
         const dLat = (lat2 - lat1) * (Math.PI / 180);
@@ -52,7 +89,7 @@ class NgoService {
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       };
 
-      const matchedZone = activeFloodZones.find(zone => {
+      const matchedZone = activeFloodZones.find((zone) => {
         const d = calculateDistance(reqLat, reqLon, zone.latitude, zone.longitude);
         return d <= MAX_DISTANCE_KM && Number(zone.averageSeverity || zone.severityScore || 0) > 2;
       });
@@ -64,7 +101,7 @@ class NgoService {
       }
     }
 
-    // Always resolve and enforce the NGO's registered email from Auth Service / JWT subject
+    // Always enforce NGO's registered email
     let registeredEmail = String(ngoId || '').toLowerCase().trim();
     try {
       const ngoUser = await authClient.getUserByUsername(ngoId);
@@ -81,6 +118,8 @@ class NgoService {
       description: description || '',
       resourceNeeded,
       quantityNeeded: Number(quantityNeeded),
+      quantityPledged: 0,
+      quantityCommitted: 0,
       quantityReceived: 0,
       deliveryAddress: deliveryAddress?.trim() || 'Central NGO Regional Camp',
       contactEmail: registeredEmail,
@@ -152,7 +191,8 @@ class NgoService {
       ngoRequest.status = 'OPEN';
     }
 
-    return ngoRequest.save();
+    await ngoRequest.save();
+    return (await this.syncRequestStats(requestId).catch(() => ngoRequest)) || ngoRequest;
   }
 
   /**
@@ -163,7 +203,7 @@ class NgoService {
   }
 
   /**
-   * Get pending donations matching this NGO's requests
+   * Get donations matching this NGO's requests
    */
   async getAvailableDonations(ngoId) {
     const myRequests = await NgoRequest.find({ ngoId });
@@ -174,7 +214,7 @@ class NgoService {
   }
 
   /**
-   * Accept a pending donation, update quantityReceived, and notify donor
+   * Accept a pending donation, issue 6-digit handoff PIN + 48h dispatch SLA, and sync committed quota
    */
   async acceptDonation(donationId, ngoId) {
     const donation = await donorClient.getDonationById(donationId);
@@ -198,45 +238,211 @@ class NgoService {
     }
 
     if (donation.status !== 'PENDING') {
-      const err = new Error('Donation must be in pending queue first');
+      const err = new Error('Donation must be in PENDING queue to accept');
       err.statusCode = 400;
       throw err;
     }
 
-    const remaining = ngoRequest.quantityNeeded - (ngoRequest.quantityReceived || 0);
-    if (donation.quantity > remaining) {
-      const err = new Error('Donation exceeds required quantity');
+    // Verify committed + delivered capacity allows accepting this pledge
+    const existingDonations = await donorClient.getDonationsForRequests([String(ngoRequest._id)]);
+    let committedOrDelivered = 0;
+    for (const d of Array.isArray(existingDonations) ? existingDonations : []) {
+      const st = (d.status || '').toUpperCase();
+      if (st === 'ACCEPTED' || st === 'DISPATCHED') committedOrDelivered += Number(d.quantity) || 0;
+      else if (st === 'DELIVERED') {
+        committedOrDelivered += d.deliveredQuantity != null ? Number(d.deliveredQuantity) : Number(d.quantity) || 0;
+      }
+    }
+    const remainingCapacity = (Number(ngoRequest.quantityNeeded) || 0) - committedOrDelivered;
+    if (Number(donation.quantity) > remainingCapacity) {
+      const err = new Error(`Donation exceeds remaining open target (${Math.max(0, remainingCapacity)} units left)`);
       err.statusCode = 400;
       throw err;
     }
 
-    const updatedQty = (ngoRequest.quantityReceived || 0) + donation.quantity;
-    ngoRequest.quantityReceived = updatedQty;
-    if (updatedQty >= ngoRequest.quantityNeeded) {
-      ngoRequest.status = 'COMPLETED';
+    const now = Date.now();
+    const verificationCode = donation.verificationCode || Math.floor(100000 + Math.random() * 900000).toString();
+    const dispatchDeadlineAt = now + DISPATCH_SLA_MS;
+
+    await donorClient.updateDonationStatus(donationId, {
+      status: 'ACCEPTED',
+      setFields: {
+        acceptedAt: now,
+        acceptedBy: ngoId,
+        verificationCode,
+        dispatchDeadlineAt,
+        pinAttempts: 0,
+        pinLockedUntil: null,
+      },
+      historyEntry: {
+        status: 'ACCEPTED',
+        actor: ngoId,
+        actorRole: 'NGO',
+        note: 'Accepted by NGO. 6-digit handoff PIN unlocked & 48h dispatch window active.',
+        timestamp: now,
+      },
+    });
+
+    // Compensating rollback if NGO DB sync fails
+    try {
+      await this.syncRequestStats(ngoRequest._id);
+    } catch (syncErr) {
+      await donorClient
+        .updateDonationStatus(donationId, {
+          status: 'PENDING',
+          setFields: { acceptedAt: null, acceptedBy: '', dispatchDeadlineAt: null },
+          historyEntry: {
+            status: 'PENDING',
+            actor: 'SYSTEM',
+            actorRole: 'SYSTEM',
+            note: 'Rolled back to PENDING due to request sync failure',
+            timestamp: Date.now(),
+          },
+        })
+        .catch(() => {});
+      throw syncErr;
     }
-    await ngoRequest.save();
 
-    // Update status in Donor Service
-    await donorClient.updateDonationStatus(donationId, { status: 'ACCEPTED' });
+    donorClient
+      .createNotification({
+        recipientId: donation.donorId,
+        title: 'Donation Accepted — Dispatch Ready',
+        message: `${ngoRequest.title} accepted your ${donation.quantity}x ${donation.itemName}. Your 6-digit PIN (${verificationCode}) is unlocked — please dispatch within 48h.`,
+        type: 'SUCCESS',
+        donationId,
+        ngoRequestId: ngoRequest._id,
+        link: `/donor/donation-details?id=${donationId}`,
+      })
+      .catch(() => {});
 
-    // Send acceptance email
     authClient
       .getUserByUsername(donation.donorId)
       .then((donorUser) => {
         if (donorUser?.username) {
-          return emailService.sendAcceptanceEmail(donorUser.username);
+          return emailService.sendAcceptanceEmail(donorUser.username, {
+            itemName: donation.itemName,
+            quantity: donation.quantity,
+            ngoTitle: ngoRequest.title,
+            ngoDeliveryAddress: ngoRequest.deliveryAddress,
+            verificationCode,
+            dispatchDeadlineAt,
+          });
         }
       })
       .catch((e) => console.error('[NGO Accept Email Error]', e.message));
 
-    return { message: 'Donation accepted successfully' };
+    return { message: 'Donation accepted successfully. 6-digit PIN issued to donor.' };
   }
 
   /**
-   * Verify receipt of donation using 6-digit security code and mark as DELIVERED
+   * Reject / Decline a donation anytime BEFORE OTP delivery verification (PENDING, ACCEPTED, or DISPATCHED)
    */
-  async markDonationDelivered(donationId, ngoId, verificationCode = '') {
+  async rejectDonation(donationId, ngoId, reason = '') {
+    const donation = await donorClient.getDonationById(donationId);
+    if (!donation) {
+      const err = new Error('Donation not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const ngoRequest = await NgoRequest.findById(donation.ngoRequestId);
+    if (!ngoRequest) {
+      const err = new Error('NGO Request not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (ngoRequest.ngoId !== ngoId) {
+      const err = new Error('Invalid Access: You do not own this request');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    if (donation.status === 'DELIVERED') {
+      const err = new Error('Delivered donations (verified by OTP) cannot be rejected');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (!['PENDING', 'ACCEPTED', 'DISPATCHED'].includes(donation.status)) {
+      const err = new Error(`Donation cannot be rejected from ${donation.status} state`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cleanReason = String(reason || '').trim();
+    if (cleanReason.length < 3) {
+      const err = new Error('Please provide a brief rejection reason (at least 3 characters)');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const previousStatus = donation.status;
+    const now = Date.now();
+
+    await donorClient.updateDonationStatus(donationId, {
+      status: 'REJECTED',
+      setFields: {
+        rejectedAt: now,
+        rejectedBy: ngoId,
+        statusReason: cleanReason,
+        dispatchDeadlineAt: null,
+      },
+      historyEntry: {
+        status: 'REJECTED',
+        actor: ngoId,
+        actorRole: 'NGO',
+        note: `Rejected from ${previousStatus} before OTP verification: ${cleanReason}`,
+        timestamp: now,
+      },
+    });
+
+    await this.syncRequestStats(ngoRequest._id).catch((e) =>
+      console.warn('[Reject Sync Warning]', e.message)
+    );
+
+    donorClient
+      .createNotification({
+        recipientId: donation.donorId,
+        title: 'Donation Declined by NGO',
+        message: `${ngoRequest.title} declined ${donation.quantity}x ${donation.itemName}. Reason: ${cleanReason}`,
+        type: 'DANGER',
+        donationId,
+        ngoRequestId: ngoRequest._id,
+        link: `/donor/donation-details?id=${donationId}`,
+      })
+      .catch(() => {});
+
+    authClient
+      .getUserByUsername(donation.donorId)
+      .then((donorUser) => {
+        if (donorUser?.username) {
+          return emailService.sendRejectionEmail(donorUser.username, {
+            itemName: donation.itemName,
+            quantity: donation.quantity,
+            ngoTitle: ngoRequest.title,
+            reason: cleanReason,
+          });
+        }
+      })
+      .catch((e) => console.error('[NGO Reject Email Error]', e.message));
+
+    return { message: 'Donation rejected and quota released.' };
+  }
+
+  /**
+   * Verify receipt using 6-digit PIN with lockout protection and partial/damaged receipt tracking
+   */
+  async markDonationDelivered(donationId, ngoId, payload = {}) {
+    const opts = typeof payload === 'string' ? { verificationCode: payload } : payload || {};
+    const {
+      verificationCode = '',
+      deliveredQuantity,
+      deliveryCondition,
+      receiverName = '',
+      deliveryNotes = '',
+    } = opts;
+
     const donation = await donorClient.getDonationById(donationId);
     if (!donation) {
       const err = new Error('Donation not found');
@@ -264,12 +470,21 @@ class NgoService {
     }
 
     if (!['ACCEPTED', 'DISPATCHED'].includes(donation.status)) {
-      const err = new Error('Donation must be in ACCEPTED or DISPATCHED status before delivery confirmation');
+      const err = new Error('Donation must be in ACCEPTED or DISPATCHED status before delivery verification');
       err.statusCode = 400;
       throw err;
     }
 
-    // Verify 6-digit handoff code if set on donation
+    const now = Date.now();
+    if (donation.pinLockedUntil && donation.pinLockedUntil > now) {
+      const minsLeft = Math.max(1, Math.ceil((donation.pinLockedUntil - now) / 60000));
+      const err = new Error(
+        `PIN verification is temporarily locked after ${MAX_PIN_ATTEMPTS} failed attempts. Try again in ${minsLeft} minute(s).`
+      );
+      err.statusCode = 429;
+      throw err;
+    }
+
     if (donation.verificationCode) {
       const cleanCode = String(verificationCode || '').trim();
       if (!cleanCode) {
@@ -277,24 +492,109 @@ class NgoService {
         err.statusCode = 400;
         throw err;
       }
+
       if (cleanCode !== String(donation.verificationCode).trim()) {
-        const err = new Error('Invalid verification code. Please confirm the 6-digit handoff PIN with the donor/courier.');
+        const nextAttempts = (Number(donation.pinAttempts) || 0) + 1;
+        const shouldLock = nextAttempts >= MAX_PIN_ATTEMPTS;
+
+        await donorClient
+          .updateDonationStatus(donationId, donation.status, {
+            pinUpdateOnly: true,
+            setFields: {
+              pinAttempts: nextAttempts,
+              pinLockedUntil: shouldLock ? now + PIN_LOCKOUT_MS : null,
+            },
+          })
+          .catch(() => {});
+
+        if (shouldLock) {
+          const err = new Error(
+            `Too many invalid PIN attempts (${MAX_PIN_ATTEMPTS}). Delivery verification locked for 15 minutes.`
+          );
+          err.statusCode = 429;
+          throw err;
+        }
+
+        const err = new Error(
+          `Invalid verification PIN. ${MAX_PIN_ATTEMPTS - nextAttempts} attempt(s) remaining before temporary lockout.`
+        );
         err.statusCode = 400;
         throw err;
       }
     }
 
+    const pledgedQty = Number(donation.quantity) || 1;
+    const parsedDelivered =
+      deliveredQuantity !== undefined && deliveredQuantity !== null && deliveredQuantity !== ''
+        ? Number(deliveredQuantity)
+        : pledgedQty;
+
+    if (!Number.isInteger(parsedDelivered) || parsedDelivered < 1 || parsedDelivered > pledgedQty) {
+      const err = new Error(`Delivered quantity must be a whole number between 1 and ${pledgedQty}`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const allowedConditions = ['INTACT', 'PARTIAL', 'DAMAGED'];
+    const cleanCondition = allowedConditions.includes((deliveryCondition || '').toUpperCase())
+      ? deliveryCondition.toUpperCase()
+      : parsedDelivered < pledgedQty
+        ? 'PARTIAL'
+        : 'INTACT';
+
+    const cleanReceiver = String(receiverName || '').trim();
+    const cleanNotes = String(deliveryNotes || '').trim();
+
     await donorClient.updateDonationStatus(donationId, {
       status: 'DELIVERED',
-      deliveredAt: Date.now(),
+      setFields: {
+        deliveredAt: now,
+        verifiedBy: ngoId,
+        deliveredQuantity: parsedDelivered,
+        deliveryCondition: cleanCondition,
+        receiverName: cleanReceiver,
+        deliveryNotes: cleanNotes,
+        pinAttempts: 0,
+        pinLockedUntil: null,
+        dispatchDeadlineAt: null,
+      },
+      historyEntry: {
+        status: 'DELIVERED',
+        actor: ngoId,
+        actorRole: 'NGO',
+        note: `Verified receipt of ${parsedDelivered}/${pledgedQty} unit(s) (${cleanCondition})${cleanReceiver ? ` by ${cleanReceiver}` : ''}${cleanNotes ? ` — ${cleanNotes}` : ''}`,
+        timestamp: now,
+      },
     });
 
-    // Send delivered email
+    await this.syncRequestStats(ngoRequest._id).catch((e) =>
+      console.warn('[Deliver Sync Warning]', e.message)
+    );
+
+    donorClient
+      .createNotification({
+        recipientId: donation.donorId,
+        title: 'Donation Delivered & Verified',
+        message: `${ngoRequest.title} verified receipt of ${parsedDelivered}/${pledgedQty} units of ${donation.itemName} (${cleanCondition}).`,
+        type: 'SUCCESS',
+        donationId,
+        ngoRequestId: ngoRequest._id,
+        link: `/donor/donation-details?id=${donationId}`,
+      })
+      .catch(() => {});
+
     authClient
       .getUserByUsername(donation.donorId)
       .then((donorUser) => {
         if (donorUser?.username) {
-          return emailService.sendDeliveredEmail(donorUser.username);
+          return emailService.sendDeliveredEmail(donorUser.username, {
+            itemName: donation.itemName,
+            quantity: pledgedQty,
+            deliveredQuantity: parsedDelivered,
+            deliveryCondition: cleanCondition,
+            receiverName: cleanReceiver,
+            ngoTitle: ngoRequest.title,
+          });
         }
       })
       .catch((e) => console.error('[NGO Deliver Email Error]', e.message));

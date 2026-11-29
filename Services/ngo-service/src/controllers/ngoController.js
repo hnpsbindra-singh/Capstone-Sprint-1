@@ -46,10 +46,26 @@ class NgoController {
     }
   }
 
+  async rejectDonation(req, res, next) {
+    try {
+      const reason = req.body?.reason || '';
+      const result = await ngoService.rejectDonation(req.params.id, req.user.username, reason);
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async markDelivered(req, res, next) {
     try {
       const verificationCode = req.body?.verificationCode || req.query?.verificationCode || '';
-      const result = await ngoService.markDonationDelivered(req.params.id, req.user.username, verificationCode);
+      const result = await ngoService.markDonationDelivered(req.params.id, req.user.username, {
+        verificationCode,
+        deliveredQuantity: req.body?.deliveredQuantity,
+        deliveryCondition: req.body?.deliveryCondition,
+        receiverName: req.body?.receiverName,
+        deliveryNotes: req.body?.deliveryNotes,
+      });
       res.json(result);
     } catch (err) {
       next(err);
@@ -89,6 +105,15 @@ class NgoController {
     try {
       const updated = await ngoService.updateRequest(req.params.id, req.body);
       res.json(updated);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async syncInternalRequest(req, res, next) {
+    try {
+      const synced = await ngoService.syncRequestStats(req.params.id);
+      res.json(synced || { ok: true });
     } catch (err) {
       next(err);
     }

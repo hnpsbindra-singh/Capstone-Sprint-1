@@ -88,10 +88,7 @@ const MyDonations = () => {
   const filtered = donations.filter(d => {
     const itemMatch = (d.itemName || d.item || '').toLowerCase().includes(searchTerm.toLowerCase());
     const statusStr = (d.status || '').toString().toUpperCase();
-    if (filterStatus === 'PENDING') return itemMatch && statusStr === 'PENDING';
-    if (filterStatus === 'ACCEPTED') return itemMatch && statusStr === 'ACCEPTED';
-    if (filterStatus === 'DISPATCHED') return itemMatch && statusStr === 'DISPATCHED';
-    if (filterStatus === 'DELIVERED') return itemMatch && statusStr === 'DELIVERED';
+    if (filterStatus !== 'ALL') return itemMatch && statusStr === filterStatus;
     return itemMatch;
   });
 
@@ -147,7 +144,7 @@ const MyDonations = () => {
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
-            {['ALL', 'PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED'].map(status => (
+            {['ALL', 'PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED', 'REJECTED', 'CANCELLED', 'EXPIRED'].map(status => (
               <button key={status} className={`filter-pill-btn ${filterStatus === status ? 'active' : ''}`} onClick={() => setFilterStatus(status)}>{status}</button>
             ))}
           </div>
@@ -208,8 +205,10 @@ const MyDonations = () => {
               width: '140px',
               render: (donation, index) => {
                 const donationId = donation.id || donation.donationId || donation._id || index;
+                const statusStr = (donation.status || '').toString().toUpperCase();
                 const isCopied = copiedPinId === donationId;
-                return donation.verificationCode ? (
+                const showPin = ['ACCEPTED', 'DISPATCHED', 'DELIVERED'].includes(statusStr) && Boolean(donation.verificationCode);
+                return showPin ? (
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: '#f0f9ff', border: '1px solid #bae6fd', padding: '3px 8px', borderRadius: '6px' }}>
                     <MdVpnKey size={13} style={{ color: '#0284c7' }} />
                     <span style={{ fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, fontSize: '0.8rem', letterSpacing: '1px', color: '#0f172a' }}>
@@ -227,7 +226,9 @@ const MyDonations = () => {
                     </button>
                   </div>
                 ) : (
-                  <span className="dt-muted">—</span>
+                  <span className="dt-muted" style={{ fontSize: '0.75rem' }}>
+                    {statusStr === 'PENDING' ? 'On Accept' : '—'}
+                  </span>
                 );
               },
             },
@@ -250,13 +251,13 @@ const MyDonations = () => {
                 const donationId = donation.id || donation._id || donation.donationId || '';
                 return (
                   <div className="dt-action-group">
-                    {statusStr === 'ACCEPTED' && (
+                    {(statusStr === 'ACCEPTED' || statusStr === 'DISPATCHED') && (
                       <button
                         type="button"
                         className="dt-action-btn dt-action-violet"
                         onClick={() => setDispatchModalDonation(donation)}
                       >
-                        <MdLocalShipping size={13} /> Dispatch
+                        <MdLocalShipping size={13} /> {statusStr === 'DISPATCHED' ? 'Tracking' : 'Dispatch'}
                       </button>
                     )}
                     <Link
@@ -314,7 +315,7 @@ const MyDonations = () => {
                   </div>
                 )}
 
-                {donation.verificationCode && (
+                {['ACCEPTED', 'DISPATCHED', 'DELIVERED'].includes(statusStr) && donation.verificationCode && (
                   <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', background: 'rgba(2, 132, 199, 0.08)', padding: '4px 8px', borderRadius: '6px', alignSelf: 'flex-start' }}>
                     <MdVpnKey size={14} style={{ color: '#0284c7' }} />
                     <span className="pin-display" style={{ fontFamily: 'monospace', fontWeight: 800, fontSize: '0.875rem', letterSpacing: '1px', color: 'var(--text-primary)' }}>
@@ -334,14 +335,14 @@ const MyDonations = () => {
                 )}
 
                 <div className="admin-card-footer my-donation-card-footer">
-                  {statusStr === 'ACCEPTED' && (
+                  {(statusStr === 'ACCEPTED' || statusStr === 'DISPATCHED') && (
                     <button
                       type="button"
                       className="dt-action-btn dt-action-violet"
                       style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }}
                       onClick={() => setDispatchModalDonation(donation)}
                     >
-                      <MdLocalShipping /> Dispatch / Track
+                      <MdLocalShipping /> {statusStr === 'DISPATCHED' ? 'Update Tracking' : 'Dispatch / Track'}
                     </button>
                   )}
 

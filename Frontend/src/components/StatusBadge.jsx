@@ -13,6 +13,40 @@ const getStatusConfig = (status) => {
         border: '#fca5a5',
         hasPulse: true,
       };
+    case 'REJECTED':
+    case 'DECLINED':
+    case 'DAMAGED':
+      return {
+        label: s,
+        color: '#dc2626',
+        bg: '#fee2e2',
+        border: '#fca5a5',
+        hasPulse: false,
+      };
+    case 'CANCELLED':
+      return {
+        label: s,
+        color: '#52525b',
+        bg: '#f4f4f5',
+        border: '#d4d4d8',
+        hasPulse: false,
+      };
+    case 'EXPIRED':
+      return {
+        label: s,
+        color: '#92400e',
+        bg: '#fef3c7',
+        border: '#fcd34d',
+        hasPulse: false,
+      };
+    case 'PARTIAL':
+      return {
+        label: s,
+        color: '#b45309',
+        bg: '#fef3c7',
+        border: '#fde68a',
+        hasPulse: false,
+      };
     case 'HIGH':
     case 'SEVERE':
       return {

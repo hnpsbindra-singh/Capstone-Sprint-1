@@ -1,23 +1,253 @@
 const Donation = require('../models/donationModel');
+const Notification = require('../models/notificationModel');
 const ngoClient = require('../clients/ngoClient');
 const victimClient = require('../clients/victimClient');
 const emailService = require('./emailService');
 
+const DISPATCH_SLA_MS = 48 * 60 * 60 * 1000; // 48 hours to dispatch after acceptance
+
 class DonorService {
-  /**
-   * Get all open NGO requests
-   */
-  async getOpenRequests() {
-    const allRequests = await ngoClient.getAllRequests();
-    return allRequests.filter((r) => r.status !== 'COMPLETED');
+  async createNotification({ recipientId, title, message, type = 'INFO', donationId = '', ngoRequestId = '', link = '' }) {
+    if (!recipientId || !title || !message) return null;
+    try {
+      return await Notification.create({
+        recipientId: String(recipientId).toLowerCase().trim(),
+        title,
+        message,
+        type,
+        donationId: donationId ? String(donationId) : '',
+        ngoRequestId: ngoRequestId ? String(ngoRequestId) : '',
+        link,
+        read: false,
+        createdAt: Date.now(),
+      });
+    } catch (err) {
+      console.error('[Notification Error]', err.message);
+      return null;
+    }
+  }
+
+  async getNotifications(recipientId) {
+    const cleanId = String(recipientId || '').toLowerCase().trim();
+    if (!cleanId) return { items: [], unreadCount: 0 };
+    const [items, unreadCount] = await Promise.all([
+      Notification.find({ recipientId: cleanId }).sort({ createdAt: -1 }).limit(30),
+      Notification.countDocuments({ recipientId: cleanId, read: false }),
+    ]);
+    return { items, unreadCount };
+  }
+
+  async markNotificationRead(id, recipientId) {
+    const cleanId = String(recipientId || '').toLowerCase().trim();
+    const updated = await Notification.findOneAndUpdate(
+      { _id: id, recipientId: cleanId },
+      { read: true },
+      { new: true }
+    );
+    if (!updated) {
+      const err = new Error('Notification not found');
+      err.statusCode = 404;
+      throw err;
+    }
+    return updated;
+  }
+
+  async markAllNotificationsRead(recipientId) {
+    const cleanId = String(recipientId || '').toLowerCase().trim();
+    await Notification.updateMany({ recipientId: cleanId, read: false }, { read: true });
+    return { message: 'All notifications marked as read' };
+  }
+
+  async resolveNgoRecipientId(donation) {
+    if (donation?.ngoRequestId) {
+      try {
+        const req = await ngoClient.getRequestById(donation.ngoRequestId);
+        if (req?.ngoId) return req.ngoId;
+      } catch {
+        // Fallback to ngoContactEmail
+      }
+    }
+    return donation?.ngoContactEmail || '';
   }
 
   /**
-   * Create a donation for an NGO request and notify donor
+   * Lazily expire ACCEPTED donations whose 48h dispatch SLA elapsed without shipment
+   */
+  async expireStaleDonations() {
+    const now = Date.now();
+    const candidates = await Donation.find({
+      status: 'ACCEPTED',
+      dispatchDeadlineAt: { $ne: null, $lt: now },
+    }).limit(25);
+
+    if (!candidates.length) return 0;
+
+    let expiredCount = 0;
+    const syncedRequests = new Set();
+
+    for (const candidate of candidates) {
+      const updated = await Donation.findOneAndUpdate(
+        { _id: candidate._id, status: 'ACCEPTED', dispatchDeadlineAt: { $lt: now } },
+        {
+          $set: {
+            status: 'EXPIRED',
+            expiredAt: now,
+            statusReason: 'Auto-expired: 48-hour dispatch window elapsed without shipment confirmation.',
+          },
+          $push: {
+            statusHistory: {
+              status: 'EXPIRED',
+              actor: 'SYSTEM',
+              actorRole: 'SYSTEM',
+              note: '48-hour dispatch window elapsed without shipment confirmation.',
+              timestamp: now,
+            },
+          },
+        },
+        { new: true }
+      );
+
+      if (!updated) continue;
+      expiredCount += 1;
+
+      if (updated.ngoRequestId && !syncedRequests.has(updated.ngoRequestId)) {
+        syncedRequests.add(updated.ngoRequestId);
+        ngoClient.syncRequestStats(updated.ngoRequestId).catch((e) =>
+          console.warn('[Expire Sync Warning]', e.message)
+        );
+      }
+
+      this.createNotification({
+        recipientId: updated.donorId,
+        title: 'Donation Pledge Expired',
+        message: `Your accepted pledge of ${updated.quantity} units of ${updated.itemName} expired after 48h without dispatch.`,
+        type: 'WARNING',
+        donationId: updated._id,
+        ngoRequestId: updated.ngoRequestId,
+        link: `/donor/donation-details?id=${updated._id}`,
+      });
+
+      const ngoRecipient = await this.resolveNgoRecipientId(updated);
+      if (ngoRecipient) {
+        this.createNotification({
+          recipientId: ngoRecipient,
+          title: 'Accepted Pledge Expired',
+          message: `Pledge #${String(updated._id).slice(-6).toUpperCase()} (${updated.quantity}x ${updated.itemName}) expired un-dispatched; quota reopened.`,
+          type: 'INFO',
+          donationId: updated._id,
+          ngoRequestId: updated.ngoRequestId,
+          link: '/ngo/manage-donations',
+        });
+      }
+
+      emailService
+        .sendLifecycleEmail(updated.donorId, {
+          subject: `ResQFlow - Donation Pledge Expired (${updated.itemName})`,
+          title: 'Accepted Donation Expired',
+          accentColor: '#d97706',
+          bodyText: `Your accepted pledge of <strong>${updated.quantity} units of ${updated.itemName}</strong> was not marked as dispatched within the 48-hour dispatch window, so the reserved quota has been released back to the relief camp.`,
+          detailLines: [
+            `<strong>Initiative:</strong> ${updated.ngoTitle}`,
+            `<strong>Status:</strong> EXPIRED`,
+          ],
+        })
+        .catch(() => {});
+    }
+
+    return expiredCount;
+  }
+
+  /**
+   * Aggregate live allocation counts per NGO request directly from Donations collection
+   */
+  async getAllocationsByRequestIds(requestIds = null) {
+    const match = {
+      status: { $in: ['PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED'] },
+    };
+    if (Array.isArray(requestIds) && requestIds.length > 0) {
+      match.ngoRequestId = { $in: requestIds.map(String) };
+    }
+
+    const rows = await Donation.aggregate([
+      { $match: match },
+      {
+        $group: {
+          _id: '$ngoRequestId',
+          pendingQty: {
+            $sum: { $cond: [{ $eq: ['$status', 'PENDING'] }, '$quantity', 0] },
+          },
+          committedQty: {
+            $sum: {
+              $cond: [{ $in: ['$status', ['ACCEPTED', 'DISPATCHED']] }, '$quantity', 0],
+            },
+          },
+          deliveredQty: {
+            $sum: {
+              $cond: [
+                { $eq: ['$status', 'DELIVERED'] },
+                { $ifNull: ['$deliveredQuantity', '$quantity'] },
+                0,
+              ],
+            },
+          },
+        },
+      },
+    ]);
+
+    const map = {};
+    for (const row of rows) {
+      map[row._id] = {
+        pendingQty: row.pendingQty || 0,
+        committedQty: row.committedQty || 0,
+        deliveredQty: row.deliveredQty || 0,
+        allocatedQty: (row.pendingQty || 0) + (row.committedQty || 0) + (row.deliveredQty || 0),
+      };
+    }
+    return map;
+  }
+
+  /**
+   * Get all open NGO requests enriched with live pledged/committed/delivered allocation breakdown
+   */
+  async getOpenRequests() {
+    await this.expireStaleDonations().catch(() => {});
+    const [allRequests, allocMap] = await Promise.all([
+      ngoClient.getAllRequests(),
+      this.getAllocationsByRequestIds(),
+    ]);
+
+    return allRequests
+      .filter((r) => r.status !== 'COMPLETED')
+      .map((req) => {
+        const reqId = String(req._id || req.id || '');
+        const alloc = allocMap[reqId] || {
+          pendingQty: 0,
+          committedQty: 0,
+          deliveredQty: Number(req.quantityReceived) || 0,
+          allocatedQty: Number(req.quantityReceived) || 0,
+        };
+        const needed = Number(req.quantityNeeded) || 0;
+        const remainingAvailable = Math.max(0, needed - alloc.allocatedQty);
+        return {
+          ...req,
+          quantityPledged: alloc.pendingQty,
+          quantityCommitted: alloc.committedQty,
+          quantityReceived: alloc.deliveredQty,
+          remainingAvailable,
+        };
+      });
+  }
+
+  /**
+   * Create a donation for an NGO request (reserves against total allocated quota)
    */
   async createDonation({ donorId, ngoRequestId, itemName, quantity }) {
-    if (!itemName || !quantity || Number(quantity) <= 0) {
-      const err = new Error('itemName and a positive quantity are required');
+    await this.expireStaleDonations().catch(() => {});
+
+    const cleanItem = String(itemName || '').trim();
+    const qty = Number(quantity);
+    if (!cleanItem || !Number.isInteger(qty) || qty <= 0) {
+      const err = new Error('Item name and a positive whole quantity are required');
       err.statusCode = 400;
       throw err;
     }
@@ -37,9 +267,18 @@ class DonorService {
       throw err;
     }
 
-    const remaining = ngoRequest.quantityNeeded - (ngoRequest.quantityReceived || 0);
-    if (Number(quantity) > remaining) {
-      const err = new Error('Donation exceeds required quantity');
+    const allocMap = await this.getAllocationsByRequestIds([ngoRequestId]);
+    const alloc = allocMap[String(ngoRequestId)] || { allocatedQty: 0 };
+    const remaining = Math.max(0, (Number(ngoRequest.quantityNeeded) || 0) - alloc.allocatedQty);
+
+    if (remaining <= 0) {
+      const err = new Error('All required units for this request are currently pledged or awaiting delivery');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (qty > remaining) {
+      const err = new Error(`Donation exceeds remaining available quantity (${remaining} units open)`);
       err.statusCode = 400;
       throw err;
     }
@@ -48,37 +287,74 @@ class DonorService {
     const ngoContactEmail = ngoRequest.contactEmail || ngoRequest.ngoId || 'support@resqflow.org';
     const ngoDeliveryAddress = ngoRequest.deliveryAddress || 'Designated Regional Relief Hub';
     const ngoContactPhone = ngoRequest.contactPhone || '';
-
-    // Generate 6-digit verification code for delivery handoff
-    const verificationCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const now = Date.now();
 
     const donation = new Donation({
       donorId,
-      ngoRequestId,
-      itemName,
-      quantity: Number(quantity),
+      ngoRequestId: String(ngoRequestId),
+      itemName: cleanItem,
+      quantity: qty,
       ngoTitle,
       ngoContactEmail,
       ngoDeliveryAddress,
       ngoContactPhone,
       status: 'PENDING',
-      verificationCode,
-      donatedAt: Date.now(),
+      verificationCode: '', // Unlocked upon NGO acceptance
+      donatedAt: now,
+      statusHistory: [
+        {
+          status: 'PENDING',
+          actor: donorId,
+          actorRole: 'USER',
+          note: `Pledged ${qty} unit(s) of ${cleanItem}`,
+          timestamp: now,
+        },
+      ],
     });
 
     const saved = await donation.save();
 
-    // Async email notification to donor
+    // Sync request pledged quota on ngo-service
+    ngoClient.syncRequestStats(ngoRequestId).catch((e) =>
+      console.warn('[Create Donation Sync Warning]', e.message)
+    );
+
+    // Notify NGO in-app
+    this.createNotification({
+      recipientId: ngoRequest.ngoId || ngoContactEmail,
+      title: 'New Relief Pledge Received',
+      message: `${donorId} pledged ${qty} units of ${cleanItem} for "${ngoTitle}".`,
+      type: 'INFO',
+      donationId: saved._id,
+      ngoRequestId,
+      link: '/ngo/manage-donations',
+    });
+
+    // Email confirmation to donor & persist email log
     emailService
       .sendDonationConfirmationEmail(donorId, {
-        itemName,
-        quantity,
+        itemName: cleanItem,
+        quantity: qty,
         ngoTitle,
         ngoDeliveryAddress,
         ngoContactEmail,
         ngoContactPhone,
-        verificationCode,
+        verificationCode: '',
+        status: 'PENDING',
       })
+      .then((emailRes) =>
+        Donation.findByIdAndUpdate(saved._id, {
+          $push: {
+            emailLogs: {
+              event: 'PLEDGE_CONFIRMATION',
+              recipient: donorId,
+              status: emailRes?.status || 'SENT',
+              error: emailRes?.error || '',
+              at: Date.now(),
+            },
+          },
+        })
+      )
       .catch((e) => console.error('[Donor Email Async Error]', e.message));
 
     return {
@@ -91,7 +367,7 @@ class DonorService {
   }
 
   /**
-   * Dispatch a donation: Donor marks supplies as shipped/dropped-off with tracking details
+   * Dispatch a donation (or update tracking/ETA while already DISPATCHED)
    */
   async dispatchDonation(id, donorId, { trackingNumber, deliveryMethod, carrier, estimatedArrival }) {
     const donation = await Donation.findOne({ _id: id, donorId });
@@ -107,26 +383,208 @@ class DonorService {
       throw err;
     }
 
-    if (!['ACCEPTED', 'DISPATCHED'].includes(donation.status)) {
+    if (['REJECTED', 'CANCELLED', 'EXPIRED'].includes(donation.status)) {
+      const err = new Error(`Cannot dispatch a donation that is ${donation.status}`);
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (donation.status === 'PENDING') {
       const err = new Error('Donation must be accepted by the NGO before dispatching supplies');
       err.statusCode = 400;
       throw err;
     }
 
-    donation.status = 'DISPATCHED';
-    donation.trackingNumber = trackingNumber?.trim() || '';
-    donation.deliveryMethod = deliveryMethod || 'COURIER';
-    donation.carrier = carrier?.trim() || '';
-    donation.estimatedArrival = estimatedArrival || '';
-    donation.dispatchedAt = Date.now();
+    // Check dispatch SLA expiry before accepting late dispatch
+    const now = Date.now();
+    if (donation.status === 'ACCEPTED' && donation.dispatchDeadlineAt && now > donation.dispatchDeadlineAt) {
+      await this.expireStaleDonations();
+      const err = new Error('This pledge expired after 48 hours without dispatch. Please create a new pledge.');
+      err.statusCode = 400;
+      throw err;
+    }
 
-    return donation.save();
+    const cleanMethod = ['COURIER', 'SELF_DROPOFF', 'VOLUNTEER_FLEET'].includes(deliveryMethod)
+      ? deliveryMethod
+      : 'COURIER';
+    const cleanCarrier = String(carrier || '').trim();
+    const cleanTracking = String(trackingNumber || '').trim();
+
+    if (cleanMethod === 'COURIER') {
+      if (!cleanCarrier) {
+        const err = new Error('Please specify the courier or carrier name');
+        err.statusCode = 400;
+        throw err;
+      }
+      if (!cleanTracking || cleanTracking.length < 3 || cleanTracking.toUpperCase() === 'N/A') {
+        const err = new Error('Please enter a valid courier tracking or consignment number (min 3 characters)');
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
+    if (estimatedArrival) {
+      const etaMs = new Date(estimatedArrival).getTime();
+      if (Number.isNaN(etaMs)) {
+        const err = new Error('Invalid estimated arrival date/time');
+        err.statusCode = 400;
+        throw err;
+      }
+      if (etaMs < now - 5 * 60 * 1000) {
+        const err = new Error('Estimated arrival time cannot be in the past');
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
+    const isTrackingUpdate = donation.status === 'DISPATCHED';
+    donation.status = 'DISPATCHED';
+    donation.deliveryMethod = cleanMethod;
+    donation.carrier = cleanCarrier || (cleanMethod === 'SELF_DROPOFF' ? 'Self Drop-off' : 'Volunteer Fleet');
+    donation.trackingNumber = cleanMethod === 'COURIER' ? cleanTracking : cleanTracking || '';
+    donation.estimatedArrival = estimatedArrival || '';
+    if (!donation.dispatchedAt) {
+      donation.dispatchedAt = now;
+    }
+
+    donation.statusHistory.push({
+      status: 'DISPATCHED',
+      actor: donorId,
+      actorRole: 'USER',
+      note: isTrackingUpdate
+        ? `Tracking updated (${donation.carrier}${donation.trackingNumber ? ` #${donation.trackingNumber}` : ''})`
+        : `Dispatched via ${donation.deliveryMethod} (${donation.carrier}${donation.trackingNumber ? ` #${donation.trackingNumber}` : ''})`,
+      timestamp: now,
+    });
+
+    const saved = await donation.save();
+
+    const ngoRecipient = await this.resolveNgoRecipientId(saved);
+    if (ngoRecipient) {
+      this.createNotification({
+        recipientId: ngoRecipient,
+        title: isTrackingUpdate ? 'Shipment Tracking Updated' : 'Relief Supplies Dispatched',
+        message: `${donorId} ${isTrackingUpdate ? 'updated tracking for' : 'dispatched'} ${donation.quantity}x ${donation.itemName} via ${donation.carrier}${donation.trackingNumber ? ` (#${donation.trackingNumber})` : ''}.`,
+        type: 'INFO',
+        donationId: saved._id,
+        ngoRequestId: donation.ngoRequestId,
+        link: '/ngo/manage-donations',
+      });
+    }
+
+    return saved;
+  }
+
+  /**
+   * Donor cancels a pledge while still PENDING or ACCEPTED (before dispatch)
+   */
+  async cancelDonation(id, donorId, reason = '') {
+    const donation = await Donation.findOne({ _id: id, donorId });
+    if (!donation) {
+      const err = new Error('Donation not found or unauthorized');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (!['PENDING', 'ACCEPTED'].includes(donation.status)) {
+      const err = new Error(
+        donation.status === 'DISPATCHED'
+          ? 'Dispatched donations cannot be cancelled by the donor. Please contact the NGO to decline receipt if needed.'
+          : `Cannot cancel donation in ${donation.status} state`
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const now = Date.now();
+    const cleanReason = String(reason || '').trim() || 'Cancelled by donor before shipment';
+
+    donation.status = 'CANCELLED';
+    donation.cancelledAt = now;
+    donation.cancelledBy = donorId;
+    donation.dispatchDeadlineAt = null;
+    donation.statusReason = cleanReason;
+    donation.statusHistory.push({
+      status: 'CANCELLED',
+      actor: donorId,
+      actorRole: 'USER',
+      note: cleanReason,
+      timestamp: now,
+    });
+
+    const saved = await donation.save();
+
+    await ngoClient.syncRequestStats(donation.ngoRequestId).catch((e) =>
+      console.warn('[Cancel Sync Warning]', e.message)
+    );
+
+    const cancelRecipient = await this.resolveNgoRecipientId(saved);
+    if (cancelRecipient) {
+      this.createNotification({
+        recipientId: cancelRecipient,
+        title: 'Donation Pledge Cancelled by Donor',
+        message: `${donorId} cancelled ${donation.quantity}x ${donation.itemName}. Reason: ${cleanReason}`,
+        type: 'WARNING',
+        donationId: saved._id,
+        ngoRequestId: donation.ngoRequestId,
+        link: '/ngo/manage-donations',
+      });
+    }
+
+    return saved;
+  }
+
+  /**
+   * Resend donation instructions & current status email on donor demand
+   */
+  async resendConfirmationEmail(id, donorId) {
+    const donation = await Donation.findOne({ _id: id, donorId });
+    if (!donation) {
+      const err = new Error('Donation not found or unauthorized');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const result = await emailService.sendDonationConfirmationEmail(donorId, {
+      itemName: donation.itemName,
+      quantity: donation.quantity,
+      ngoTitle: donation.ngoTitle,
+      ngoDeliveryAddress: donation.ngoDeliveryAddress,
+      ngoContactEmail: donation.ngoContactEmail,
+      ngoContactPhone: donation.ngoContactPhone,
+      verificationCode: donation.verificationCode,
+      status: donation.status,
+    });
+
+    donation.emailLogs.push({
+      event: 'RESEND_DETAILS',
+      recipient: donorId,
+      status: result?.status || 'SENT',
+      error: result?.error || '',
+      at: Date.now(),
+    });
+    await donation.save();
+
+    if (result?.status === 'FAILED') {
+      const err = new Error(`Failed to send email: ${result.error || 'SMTP error'}`);
+      err.statusCode = 502;
+      throw err;
+    }
+
+    return {
+      message:
+        result?.status === 'SKIPPED'
+          ? 'Email delivery is skipped in this environment (SMTP key not set).'
+          : 'Confirmation email resent to your inbox!',
+      emailLogs: donation.emailLogs,
+    };
   }
 
   /**
    * Fetch donations for the logged-in donor
    */
   async getMyDonations(donorId) {
+    await this.expireStaleDonations().catch(() => {});
     return Donation.find({ donorId }).sort({ donatedAt: -1, _id: -1 });
   }
 
@@ -141,6 +599,7 @@ class DonorService {
    * Inter-Service: Get donations by NGO request IDs and optional status
    */
   async getDonationsByRequestIds({ ngoRequestIds, status }) {
+    await this.expireStaleDonations().catch(() => {});
     const query = {};
     if (ngoRequestIds) {
       query.ngoRequestId = { $in: ngoRequestIds.split(',') };
@@ -166,22 +625,45 @@ class DonorService {
   }
 
   /**
-   * Inter-Service: Update donation status (ACCEPTED | DISPATCHED | DELIVERED)
+   * Inter-Service: Update donation status or PIN attempt metadata atomically
    */
   async updateDonationStatus(id, status, extraFields = {}) {
-    const allowed = ['ACCEPTED', 'DISPATCHED', 'DELIVERED'];
-    if (!allowed.includes(status)) {
-      const err = new Error(`Invalid status. Must be one of: ${allowed.join(', ')}`);
-      err.statusCode = 400;
-      throw err;
+    const {
+      historyEntry,
+      emailLog,
+      pinUpdateOnly,
+      setFields = {},
+      ...rest
+    } = extraFields || {};
+
+    const updateOp = {};
+    const setPayload = { ...rest, ...setFields };
+
+    if (!pinUpdateOnly) {
+      const allowed = ['PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED', 'REJECTED', 'CANCELLED', 'EXPIRED'];
+      if (!allowed.includes(status)) {
+        const err = new Error(`Invalid status. Must be one of: ${allowed.join(', ')}`);
+        err.statusCode = 400;
+        throw err;
+      }
+      setPayload.status = status;
+      if (status === 'DELIVERED' && !setPayload.deliveredAt) {
+        setPayload.deliveredAt = Date.now();
+      }
     }
 
-    const updateData = { status, ...extraFields };
-    if (status === 'DELIVERED' && !updateData.deliveredAt) {
-      updateData.deliveredAt = Date.now();
+    if (Object.keys(setPayload).length > 0) {
+      updateOp.$set = setPayload;
     }
 
-    const donation = await Donation.findByIdAndUpdate(id, updateData, { new: true });
+    const pushPayload = {};
+    if (historyEntry) pushPayload.statusHistory = historyEntry;
+    if (emailLog) pushPayload.emailLogs = emailLog;
+    if (Object.keys(pushPayload).length > 0) {
+      updateOp.$push = pushPayload;
+    }
+
+    const donation = await Donation.findByIdAndUpdate(id, updateOp, { new: true });
     if (!donation) {
       const err = new Error('Donation not found');
       err.statusCode = 404;
@@ -194,6 +676,7 @@ class DonorService {
    * Inter-Service: Get all donations (for Admin overview, newest first)
    */
   async getAllDonations() {
+    await this.expireStaleDonations().catch(() => {});
     return Donation.find().sort({ donatedAt: -1, _id: -1 });
   }
 }

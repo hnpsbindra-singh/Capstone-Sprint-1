@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { getAvailableDonations, acceptDonation, deliverDonation } from '../../api/ngoApi';
+import { getAvailableDonations, acceptDonation, rejectDonation, deliverDonation } from '../../api/ngoApi';
 import StatusBadge from '../../components/StatusBadge';
 import DataTable, { DateTimeCell } from '../../components/DataTable';
 import { formatDateTime, formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
@@ -14,8 +14,17 @@ import {
   MdDownload,
   MdVpnKey,
   MdClose,
-  MdAccessTime
+  MdAccessTime,
+  MdCancel,
+  MdWarning
 } from 'react-icons/md';
+
+const REJECT_PRESETS = [
+  'Items did not match request specification',
+  'Supplies arrived damaged or unusable',
+  'Duplicate pledge / capacity already met',
+  'Donor unresponsive or unverified dispatch',
+];
 
 const ManageDonations = () => {
   const { getUserId } = useAuth();
@@ -30,7 +39,16 @@ const ManageDonations = () => {
   // Delivery Verification Modal State
   const [verifyModalDonation, setVerifyModalDonation] = useState(null);
   const [verificationCode, setVerificationCode] = useState('');
+  const [deliveredQuantity, setDeliveredQuantity] = useState('');
+  const [deliveryCondition, setDeliveryCondition] = useState('INTACT');
+  const [receiverName, setReceiverName] = useState('');
+  const [deliveryNotes, setDeliveryNotes] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
+
+  // Reject Modal State
+  const [rejectModalDonation, setRejectModalDonation] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [isRejecting, setIsRejecting] = useState(false);
 
   const fetchDonations = async () => {
     setLoading(true);
@@ -50,20 +68,23 @@ const ManageDonations = () => {
     fetchDonations();
   }, []);
 
-  // Escape key & scroll lock for verify modal
+  // Escape key & scroll lock for modals
   useEffect(() => {
-    if (!verifyModalDonation) return;
+    if (!verifyModalDonation && !rejectModalDonation) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !isVerifying) setVerifyModalDonation(null);
+      if (e.key === 'Escape') {
+        if (!isVerifying) setVerifyModalDonation(null);
+        if (!isRejecting) setRejectModalDonation(null);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [verifyModalDonation, isVerifying]);
+  }, [verifyModalDonation, rejectModalDonation, isVerifying, isRejecting]);
 
   const formatRelative = (date) => {
     if (!date) return '';
@@ -92,6 +113,39 @@ const ManageDonations = () => {
   const openVerifyModal = (donation) => {
     setVerifyModalDonation(donation);
     setVerificationCode('');
+    setDeliveredQuantity(String(donation.quantity || 1));
+    setDeliveryCondition('INTACT');
+    setReceiverName('');
+    setDeliveryNotes('');
+  };
+
+  const openRejectModal = (donation) => {
+    setRejectModalDonation(donation);
+    setRejectReason('');
+  };
+
+  const handleRejectSubmit = async (e) => {
+    e.preventDefault();
+    if (!rejectModalDonation) return;
+    const cleanReason = rejectReason.trim();
+    if (cleanReason.length < 3) {
+      toast.error('Please enter a brief rejection reason (at least 3 characters).');
+      return;
+    }
+
+    const donationId = rejectModalDonation.id || rejectModalDonation._id;
+    setIsRejecting(true);
+    try {
+      await rejectDonation(donationId, cleanReason);
+      toast.success('Donation rejected and quota released back to your request.');
+      setRejectModalDonation(null);
+      await fetchDonations();
+    } catch (error) {
+      console.error('Error rejecting donation:', error);
+      toast.error(error.response?.data?.message || error.response?.data?.error || 'Failed to reject donation');
+    } finally {
+      setIsRejecting(false);
+    }
   };
 
   const handleVerifySubmit = async (e) => {
@@ -100,21 +154,35 @@ const ManageDonations = () => {
 
     const donationId = verifyModalDonation.id || verifyModalDonation._id;
     const cleanCode = verificationCode.trim();
+    const pledgedQty = Number(verifyModalDonation.quantity) || 1;
+    const parsedDelivered = Number(deliveredQuantity);
 
     if (!cleanCode) {
       toast.error('Please enter the 6-digit verification PIN provided by the donor.');
       return;
     }
 
+    if (!Number.isInteger(parsedDelivered) || parsedDelivered < 1 || parsedDelivered > pledgedQty) {
+      toast.error(`Delivered quantity must be a whole number between 1 and ${pledgedQty}.`);
+      return;
+    }
+
     setIsVerifying(true);
     try {
-      await deliverDonation(donationId, cleanCode);
+      await deliverDonation(donationId, {
+        verificationCode: cleanCode,
+        deliveredQuantity: parsedDelivered,
+        deliveryCondition,
+        receiverName: receiverName.trim(),
+        deliveryNotes: deliveryNotes.trim(),
+      });
       toast.success('Donation verified and officially marked as DELIVERED!');
       setVerifyModalDonation(null);
       await fetchDonations();
     } catch (error) {
       console.error('Error verifying delivery:', error);
-      toast.error(error.response?.data?.message || 'Invalid verification PIN. Please re-check with donor/courier.');
+      toast.error(error.response?.data?.message || error.response?.data?.error || 'Invalid verification PIN. Please re-check with donor/courier.');
+      await fetchDonations();
     } finally {
       setIsVerifying(false);
     }
@@ -158,10 +226,7 @@ const ManageDonations = () => {
     const matchesSearch = itemMatch || donorMatch || trackingMatch;
 
     const statusStr = (d.status || '').toString().toUpperCase();
-    if (filterStatus === 'PENDING') return matchesSearch && statusStr === 'PENDING';
-    if (filterStatus === 'ACCEPTED') return matchesSearch && statusStr === 'ACCEPTED';
-    if (filterStatus === 'DISPATCHED') return matchesSearch && statusStr === 'DISPATCHED';
-    if (filterStatus === 'DELIVERED') return matchesSearch && statusStr === 'DELIVERED';
+    if (filterStatus !== 'ALL') return matchesSearch && statusStr === filterStatus;
     return matchesSearch;
   });
 
@@ -221,7 +286,7 @@ const ManageDonations = () => {
           </div>
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
-            {['ALL', 'PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED'].map(status => (
+            {['ALL', 'PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED', 'REJECTED', 'CANCELLED', 'EXPIRED'].map(status => (
               <button
                 key={status}
                 className={`filter-pill-btn ${filterStatus === status ? 'active' : ''}`}
@@ -309,11 +374,12 @@ const ManageDonations = () => {
               key: 'actions',
               label: 'Actions',
               align: 'right',
-              width: '165px',
+              width: '260px',
               render: (donation) => {
                 const donationId = donation.id || donation._id;
                 const isAccepting = actionLoading[donationId] === 'accept';
                 const statusStr = (donation.status || '').toString().toUpperCase();
+                const canRejectBeforeOtp = ['PENDING', 'ACCEPTED', 'DISPATCHED'].includes(statusStr);
                 return (
                   <div className="dt-action-group">
                     {statusStr === 'PENDING' && (
@@ -342,9 +408,27 @@ const ManageDonations = () => {
                       </button>
                     )}
 
+                    {canRejectBeforeOtp && (
+                      <button
+                        type="button"
+                        className="dt-action-btn dt-action-danger"
+                        onClick={() => openRejectModal(donation)}
+                        disabled={Boolean(actionLoading[donationId])}
+                        title="Reject anytime before OTP verification"
+                      >
+                        <MdCancel size={14} /> Reject
+                      </button>
+                    )}
+
                     {statusStr === 'DELIVERED' && (
                       <span style={{ color: '#059669', fontSize: '0.78rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <MdCheckCircle size={15} /> Verified
+                        <MdCheckCircle size={15} /> Verified ({donation.deliveredQuantity ?? donation.quantity}/{donation.quantity})
+                      </span>
+                    )}
+
+                    {['REJECTED', 'CANCELLED', 'EXPIRED'].includes(statusStr) && donation.statusReason && (
+                      <span className="dt-muted" style={{ fontSize: '0.74rem', maxWidth: '170px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={donation.statusReason}>
+                        {donation.statusReason}
                       </span>
                     )}
                   </div>
@@ -430,9 +514,21 @@ const ManageDonations = () => {
                     </button>
                   )}
 
+                  {['PENDING', 'ACCEPTED', 'DISPATCHED'].includes(statusStr) && (
+                    <button
+                      type="button"
+                      className="dt-action-btn dt-action-danger"
+                      onClick={() => openRejectModal(donation)}
+                      disabled={Boolean(actionLoading[donationId])}
+                      style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }}
+                    >
+                      <MdCancel size={15} /> Reject Donation
+                    </button>
+                  )}
+
                   {statusStr === 'DELIVERED' && (
                     <span style={{ color: '#059669', fontSize: '0.8125rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem', width: '100%', justifyContent: 'center', padding: '4px 0' }}>
-                      <MdCheckCircle /> Delivered & Verified
+                      <MdCheckCircle /> Delivered ({donation.deliveredQuantity ?? donation.quantity}/{donation.quantity})
                     </span>
                   )}
                 </div>
@@ -508,13 +604,26 @@ const ManageDonations = () => {
             </div>
 
             <form onSubmit={handleVerifySubmit}>
-              <div style={{ marginBottom: '1.25rem' }}>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '0.5rem' }}>
-                  Enter 6-Digit Delivery Handoff PIN
+              {verifyModalDonation.pinLockedUntil && verifyModalDonation.pinLockedUntil > Date.now() && (
+                <div style={{ background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', padding: '0.75rem', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 600, marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <MdWarning size={16} /> PIN verification is locked until {formatDateTime(verifyModalDonation.pinLockedUntil)} after 5 failed tries.
+                </div>
+              )}
+
+              {Number(verifyModalDonation.pinAttempts) > 0 && !(verifyModalDonation.pinLockedUntil > Date.now()) && (
+                <div style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', padding: '0.625rem 0.75rem', borderRadius: '8px', fontSize: '0.78rem', fontWeight: 600, marginBottom: '1rem' }}>
+                  {5 - Number(verifyModalDonation.pinAttempts)} PIN attempt(s) remaining before temporary lockout.
+                </div>
+              )}
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="verify-pin-input">
+                  Enter 6-Digit Delivery Handoff PIN <span style={{ color: 'var(--color-critical)' }}>*</span>
                 </label>
                 <div style={{ position: 'relative' }}>
                   <MdVpnKey style={{ position: 'absolute', left: '1rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontSize: '1.2rem' }} />
                   <input
+                    id="verify-pin-input"
                     type="text"
                     inputMode="numeric"
                     maxLength={6}
@@ -536,11 +645,81 @@ const ManageDonations = () => {
                       background: '#f8fafc',
                       color: 'var(--text-primary)'
                     }}
+                    required
                   />
                 </div>
-                <p style={{ margin: '0.5rem 0 0 0', fontSize: '0.75rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                  Ask the donor or courier agent for the 6-digit confirmation code shown on their dispatch receipt or donor dashboard.
-                </p>
+              </div>
+
+              <div className="grid-2" style={{ gap: '0.75rem', marginBottom: '0.75rem' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="verify-delivered-qty">
+                    Received Qty (Max {verifyModalDonation.quantity})
+                  </label>
+                  <input
+                    id="verify-delivered-qty"
+                    type="number"
+                    min="1"
+                    max={verifyModalDonation.quantity}
+                    step="1"
+                    className="form-input"
+                    value={deliveredQuantity}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDeliveredQuantity(val);
+                      const num = Number(val);
+                      if (num > 0 && num < Number(verifyModalDonation.quantity)) {
+                        setDeliveryCondition('PARTIAL');
+                      } else if (num === Number(verifyModalDonation.quantity) && deliveryCondition === 'PARTIAL') {
+                        setDeliveryCondition('INTACT');
+                      }
+                    }}
+                    required
+                  />
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" htmlFor="verify-condition">
+                    Condition
+                  </label>
+                  <select
+                    id="verify-condition"
+                    className="form-select"
+                    value={deliveryCondition}
+                    onChange={(e) => setDeliveryCondition(e.target.value)}
+                  >
+                    <option value="INTACT">Intact (Full Condition)</option>
+                    <option value="PARTIAL">Partial Delivery</option>
+                    <option value="DAMAGED">Partially Damaged</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="verify-receiver">
+                  Received By (Staff / Volunteer Name)
+                </label>
+                <input
+                  id="verify-receiver"
+                  type="text"
+                  className="form-input"
+                  placeholder="e.g. Rajesh Verma (Sector 4 Camp Lead)"
+                  value={receiverName}
+                  onChange={(e) => setReceiverName(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
+                <label className="form-label" htmlFor="verify-notes">
+                  Handoff / Condition Notes (Optional)
+                </label>
+                <input
+                  id="verify-notes"
+                  type="text"
+                  className="form-input"
+                  placeholder="Any count discrepancies or inspection notes..."
+                  value={deliveryNotes}
+                  onChange={(e) => setDeliveryNotes(e.target.value)}
+                />
               </div>
 
               <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
@@ -555,10 +734,103 @@ const ManageDonations = () => {
                 <button
                   type="submit"
                   className="btn btn-success"
-                  disabled={isVerifying}
+                  disabled={isVerifying || (verifyModalDonation.pinLockedUntil && verifyModalDonation.pinLockedUntil > Date.now())}
                   style={{ background: '#059669', borderColor: '#059669', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
                   {isVerifying ? 'Verifying...' : 'Verify & Mark Delivered'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Reject Donation Modal (Available anytime before OTP verification) ── */}
+      {rejectModalDonation && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reject-donation-title"
+          style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(6px)', zIndex: 2100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}
+          onClick={() => !isRejecting && setRejectModalDonation(null)}
+        >
+          <div
+            className="delivery-modal-inner"
+            onClick={(e) => e.stopPropagation()}
+            style={{ background: '#ffffff', borderRadius: 'var(--radius-xl)', border: '1px solid var(--border-subtle)', padding: '1.75rem', width: '100%', maxWidth: '470px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 24px 64px rgba(15,23,42,0.25)', position: 'relative' }}
+          >
+            <button
+              type="button"
+              onClick={() => !isRejecting && setRejectModalDonation(null)}
+              aria-label="Close reject donation modal"
+              className="modal-close-btn"
+            >
+              <MdClose />
+            </button>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
+              <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: '#fee2e2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.35rem', flexShrink: 0 }}>
+                <MdCancel />
+              </div>
+              <div>
+                <h2 id="reject-donation-title" style={{ fontSize: '1.125rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: '2px' }}>
+                  Reject Donation
+                </h2>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                  {rejectModalDonation.quantity}x {rejectModalDonation.itemName} &middot; Status: {rejectModalDonation.status}
+                </p>
+              </div>
+            </div>
+
+            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', padding: '0.75rem 0.875rem', fontSize: '0.8rem', color: '#991b1b', lineHeight: 1.45, marginBottom: '1rem' }}>
+              Because OTP verification has not been completed yet, rejecting this donation will mark it <strong>REJECTED</strong>, notify the donor, and release all {rejectModalDonation.quantity} units back to your open request.
+            </div>
+
+            <form onSubmit={handleRejectSubmit}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="reject-reason-input">
+                  Rejection Reason <span style={{ color: 'var(--color-critical)' }}>*</span>
+                </label>
+                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.5rem' }}>
+                  {REJECT_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      className={`filter-pill-btn ${rejectReason === preset ? 'active' : ''}`}
+                      onClick={() => setRejectReason(preset)}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  id="reject-reason-input"
+                  className="form-textarea"
+                  rows={3}
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="Explain why this donation cannot be accepted/verified..."
+                  autoFocus
+                  required
+                />
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '1.25rem' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={isRejecting}
+                  onClick={() => setRejectModalDonation(null)}
+                >
+                  Keep Donation
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={isRejecting || rejectReason.trim().length < 3}
+                  style={{ background: '#dc2626', borderColor: '#dc2626' }}
+                >
+                  {isRejecting ? 'Rejecting...' : 'Confirm Rejection'}
                 </button>
               </div>
             </form>

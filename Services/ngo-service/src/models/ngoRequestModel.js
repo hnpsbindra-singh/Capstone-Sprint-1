@@ -27,6 +27,16 @@ const ngoRequestSchema = new mongoose.Schema(
       required: true,
       min: 1,
     },
+    quantityPledged: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    quantityCommitted: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     quantityReceived: {
       type: Number,
       default: 0,

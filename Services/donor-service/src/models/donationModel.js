@@ -1,5 +1,27 @@
 const mongoose = require('mongoose');
 
+const statusEventSchema = new mongoose.Schema(
+  {
+    status: { type: String, required: true },
+    actor: { type: String, default: '' },
+    actorRole: { type: String, default: 'SYSTEM' },
+    note: { type: String, default: '' },
+    timestamp: { type: Number, default: () => Date.now() },
+  },
+  { _id: false }
+);
+
+const emailLogSchema = new mongoose.Schema(
+  {
+    event: { type: String, required: true },
+    recipient: { type: String, default: '' },
+    status: { type: String, enum: ['SENT', 'SKIPPED', 'FAILED'], default: 'SENT' },
+    error: { type: String, default: '' },
+    at: { type: Number, default: () => Date.now() },
+  },
+  { _id: false }
+);
+
 // Donation mirrors Spring Boot Donation.java -> collection "Donations"
 const donationSchema = new mongoose.Schema(
   {
@@ -41,7 +63,7 @@ const donationSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED'],
+      enum: ['PENDING', 'ACCEPTED', 'DISPATCHED', 'DELIVERED', 'REJECTED', 'CANCELLED', 'EXPIRED'],
       default: 'PENDING',
     },
     trackingNumber: {
@@ -68,7 +90,65 @@ const donationSchema = new mongoose.Schema(
       default: '',
       trim: true,
     },
+    pinAttempts: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    pinLockedUntil: {
+      type: Number,
+      default: null,
+    },
+    deliveredQuantity: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    deliveryCondition: {
+      type: String,
+      enum: ['INTACT', 'PARTIAL', 'DAMAGED', ''],
+      default: '',
+    },
+    receiverName: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    deliveryNotes: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    statusReason: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    acceptedBy: {
+      type: String,
+      default: '',
+    },
+    rejectedBy: {
+      type: String,
+      default: '',
+    },
+    cancelledBy: {
+      type: String,
+      default: '',
+    },
+    verifiedBy: {
+      type: String,
+      default: '',
+    },
+    acceptedAt: {
+      type: Number,
+      default: null,
+    },
     dispatchedAt: {
+      type: Number,
+      default: null,
+    },
+    dispatchDeadlineAt: {
       type: Number,
       default: null,
     },
@@ -76,9 +156,29 @@ const donationSchema = new mongoose.Schema(
       type: Number,
       default: null,
     },
+    rejectedAt: {
+      type: Number,
+      default: null,
+    },
+    cancelledAt: {
+      type: Number,
+      default: null,
+    },
+    expiredAt: {
+      type: Number,
+      default: null,
+    },
     donatedAt: {
       type: Number,
       default: () => Date.now(),
+    },
+    statusHistory: {
+      type: [statusEventSchema],
+      default: [],
+    },
+    emailLogs: {
+      type: [emailLogSchema],
+      default: [],
     },
   },
   {
@@ -105,6 +205,7 @@ const donationSchema = new mongoose.Schema(
 
 donationSchema.index({ donorId: 1, donatedAt: -1, _id: -1 });
 donationSchema.index({ ngoRequestId: 1, status: 1, donatedAt: -1 });
+donationSchema.index({ status: 1, dispatchDeadlineAt: 1 });
 donationSchema.index({ donatedAt: -1, _id: -1 });
 
 const Donation = mongoose.model('Donation', donationSchema);
