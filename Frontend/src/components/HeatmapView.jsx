@@ -716,7 +716,7 @@ const HeatmapView = ({ data = [], role = null, onRequestFromZone = null, onDonat
                           </button>
                         )}
 
-                        {role === 'DONOR' && onDonateInZone && (
+                        {(role === 'DONOR' || role === 'VICTIM') && onDonateInZone && (
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
@@ -882,7 +882,7 @@ const HeatmapView = ({ data = [], role = null, onRequestFromZone = null, onDonat
                             <MdAddCircle /> Request Resources Here
                           </button>
                         )}
-                        {role === 'DONOR' && onDonateInZone && (
+                        {(role === 'DONOR' || role === 'VICTIM') && onDonateInZone && (
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"

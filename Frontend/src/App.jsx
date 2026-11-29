@@ -71,8 +71,8 @@ function DashboardLayout() {
         {!isUnapprovedNgo && <Breadcrumb />}
         <Suspense fallback={<PageLoader />}>
           <Routes>
-            {/* Victim Routes */}
-            <Route element={<ProtectedRoute role="VICTIM" />}>
+            {/* Victim Routes (accessible by Victim & Donor) */}
+            <Route element={<ProtectedRoute role={['VICTIM', 'DONOR']} />}>
               <Route path="victim" element={<VictimDashboard />} />
               <Route path="victim/create-report" element={<CreateReport />} />
               <Route path="victim/my-reports" element={<MyReports />} />
@@ -80,8 +80,8 @@ function DashboardLayout() {
               <Route path="victim/heatmap" element={<HeatmapPage role="VICTIM" />} />
             </Route>
 
-            {/* Donor Routes */}
-            <Route element={<ProtectedRoute role="DONOR" />}>
+            {/* Donor Routes (accessible by Donor & Victim) */}
+            <Route element={<ProtectedRoute role={['VICTIM', 'DONOR']} />}>
               <Route path="donor" element={<DonorDashboard />} />
               <Route path="donor/browse-requests" element={<BrowseRequests />} />
               <Route path="donor/my-donations" element={<MyDonations />} />

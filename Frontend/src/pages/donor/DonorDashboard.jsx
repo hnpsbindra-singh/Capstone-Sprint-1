@@ -7,7 +7,7 @@ import StatsCard from '../../components/StatsCard';
 import StatusBadge from '../../components/StatusBadge';
 import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
-import { MdVolunteerActivism, MdInventory, MdLocalShipping, MdMap, MdArrowForward } from 'react-icons/md';
+import { MdVolunteerActivism, MdInventory, MdLocalShipping, MdMap, MdArrowForward, MdAddCircle } from 'react-icons/md';
 
 import { useLanguage } from '../../context/LanguageContext';
 
@@ -79,15 +79,26 @@ const DonorDashboard = () => {
             {t('donorSubtitle')}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => navigate('/donor/browse-requests')}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-        >
-          <MdVolunteerActivism style={{ fontSize: '1.15rem' }} />
-          Browse Requests
-        </button>
+        <div style={{ display: 'flex', gap: '0.625rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => navigate('/victim/create-report')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }}
+          >
+            <MdAddCircle style={{ fontSize: '1.15rem', color: '#dc2626' }} />
+            Report Flood
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => navigate('/donor/browse-requests')}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+          >
+            <MdVolunteerActivism style={{ fontSize: '1.15rem' }} />
+            Browse Requests
+          </button>
+        </div>
       </div>
 
       {loading ? (

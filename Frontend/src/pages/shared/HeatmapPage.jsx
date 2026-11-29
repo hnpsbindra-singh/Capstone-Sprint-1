@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import HeatmapView from '../../components/HeatmapView';
+import { useAuth } from '../../context/AuthContext';
 import * as victimApi from '../../api/victimApi';
 import * as donorApi from '../../api/donorApi';
 import * as ngoApi from '../../api/ngoApi';
@@ -15,25 +16,36 @@ const apiMap = {
 
 export default function HeatmapPage({ role }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const effectiveRole = (user?.role || role || 'VICTIM').toUpperCase();
+
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const fn = apiMap[role];
+        const fn = apiMap[effectiveRole] || apiMap[role];
         if (fn) {
           const result = await fn();
           setData(result || []);
         }
       } catch (err) {
         console.error('Failed to fetch heatmap data:', err);
+        if (effectiveRole === 'DONOR' || effectiveRole === 'VICTIM') {
+          try {
+            const fallback = await donorApi.getHeatmap();
+            setData(fallback || []);
+          } catch {
+            setData([]);
+          }
+        }
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, [role]);
+  }, [effectiveRole, role]);
 
   const handleNgoRequestFromZone = (zone) => {
     navigate('/ngo/create-request', { state: { fromHeatmap: zone } });
@@ -42,6 +54,8 @@ export default function HeatmapPage({ role }) {
   const handleDonorDonateInZone = (zone) => {
     navigate('/donor/browse-requests', { state: { filterZone: zone } });
   };
+
+  const canDonateFromHeatmap = role === 'DONOR' || role === 'VICTIM' || effectiveRole === 'DONOR' || effectiveRole === 'VICTIM';
 
   if (loading) {
     return (
@@ -67,9 +81,9 @@ export default function HeatmapPage({ role }) {
       </div>
       <HeatmapView
         data={data}
-        role={role}
-        onRequestFromZone={handleNgoRequestFromZone}
-        onDonateInZone={handleDonorDonateInZone}
+        role={effectiveRole}
+        onRequestFromZone={effectiveRole === 'NGO' ? handleNgoRequestFromZone : null}
+        onDonateInZone={canDonateFromHeatmap ? handleDonorDonateInZone : null}
       />
     </div>
   );

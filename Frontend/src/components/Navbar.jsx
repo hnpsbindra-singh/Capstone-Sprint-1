@@ -16,12 +16,18 @@ const getNavItems = (t) => ({
     { label: t('dashboard') || 'Dashboard', path: '/victim' },
     { label: t('reportFlood') || 'Report Flood', path: '/victim/create-report' },
     { label: t('myReports') || 'My Reports', path: '/victim/my-reports' },
+    { label: 'Donor Hub', path: '/donor' },
+    { label: t('browseRequests') || 'Browse Requests', path: '/donor/browse-requests' },
+    { label: t('myDonations') || 'My Donations', path: '/donor/my-donations' },
     { label: t('heatmap') || 'Heatmap', path: '/victim/heatmap' }
   ],
   DONOR: [
     { label: t('dashboard') || 'Dashboard', path: '/donor' },
     { label: t('browseRequests') || 'Browse Requests', path: '/donor/browse-requests' },
     { label: t('myDonations') || 'My Donations', path: '/donor/my-donations' },
+    { label: 'Victim Hub', path: '/victim' },
+    { label: t('reportFlood') || 'Report Flood', path: '/victim/create-report' },
+    { label: t('myReports') || 'My Reports', path: '/victim/my-reports' },
     { label: t('heatmap') || 'Heatmap', path: '/donor/heatmap' }
   ],
   NGO: [
@@ -203,17 +209,34 @@ const Navbar = () => {
           display: flex;
           align-items: center;
           gap: 2px;
+          max-width: 100%;
+          overflow-x: auto;
+          scrollbar-width: none;
+        }
+
+        .app-nav-group::-webkit-scrollbar {
+          display: none;
         }
 
         .app-nav-item {
           text-decoration: none;
           font-size: 0.8125rem;
           font-weight: 600;
-          padding: 6px 13px;
+          padding: 6px 11px;
           border-radius: 9999px;
           color: #52525b;
           transition: all 150ms cubic-bezier(0.16, 1, 0.3, 1);
           white-space: nowrap;
+        }
+
+        @media (max-width: 1180px) {
+          .app-nav-item {
+            font-size: 0.76rem;
+            padding: 5px 9px;
+          }
+          .app-user-name {
+            display: none !important;
+          }
         }
 
         .app-nav-item:hover {

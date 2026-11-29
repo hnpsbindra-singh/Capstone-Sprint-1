@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { MdWarning, MdMap, MdAddCircle, MdDescription, MdArrowForward } from 'react-icons/md';
+import { MdWarning, MdMap, MdAddCircle, MdDescription, MdArrowForward, MdVolunteerActivism } from 'react-icons/md';
 import { AuthContext } from '../../context/AuthContext';
 import { getHeatmap, getMyReports } from '../../api/victimApi';
+import { getHeatmap as getDonorHeatmap } from '../../api/donorApi';
 import HeatmapView from '../../components/HeatmapView';
 import StatsCard from '../../components/StatsCard';
 import StatusBadge from '../../components/StatusBadge';
@@ -29,8 +30,8 @@ const VictimDashboard = () => {
     setLoading(true);
     try {
       const [heatmapRes, reportsRes] = await Promise.all([
-        getHeatmap(),
-        getMyReports()
+        getHeatmap().catch(() => getDonorHeatmap().catch(() => [])),
+        getMyReports().catch(() => [])
       ]);
       setHeatmapData(Array.isArray(heatmapRes) ? heatmapRes : []);
       setMyReports(Array.isArray(reportsRes) ? reportsRes : []);
@@ -90,9 +91,14 @@ const VictimDashboard = () => {
           <h1 className="page-title">{t('victimTitle')}</h1>
           <p className="page-subtitle">{t('victimSubtitle')}</p>
         </div>
-        <Link to="/victim/create-report" className="btn btn-primary">
-          <MdAddCircle style={{ fontSize: '1.2rem' }} /> {t('reportFlood')}
-        </Link>
+        <div style={{ display: 'flex', gap: '0.625rem', flexWrap: 'wrap' }}>
+          <Link to="/donor/browse-requests" className="btn btn-secondary">
+            <MdVolunteerActivism style={{ fontSize: '1.15rem', color: '#0284c7' }} /> Browse Requests
+          </Link>
+          <Link to="/victim/create-report" className="btn btn-primary">
+            <MdAddCircle style={{ fontSize: '1.2rem' }} /> {t('reportFlood')}
+          </Link>
+        </div>
       </div>
 
       {/* Stats Cards Row */}
@@ -138,7 +144,11 @@ const VictimDashboard = () => {
             Showing {activeZones} monitored zones
           </span>
         </div>
-        <HeatmapView data={heatmapData} />
+        <HeatmapView
+          data={heatmapData}
+          role="VICTIM"
+          onDonateInZone={(zone) => navigate('/donor/browse-requests', { state: { filterZone: zone } })}
+        />
       </div>
 
       {/* Recent Reports Section */}

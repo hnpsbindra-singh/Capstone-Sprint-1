@@ -7,24 +7,14 @@ import AuthLayout from '../../components/AuthLayout';
 const ROLES = [
   {
     value: 'VICTIM',
-    label: 'Victim',
-    desc: 'Need relief or rescue assistance',
+    label: 'User',
+    desc: 'Report floods, request help, or donate relief supplies',
     icon: (
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
         <circle cx="9" cy="7" r="4" />
         <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
         <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    ),
-  },
-  {
-    value: 'DONOR',
-    label: 'Donor',
-    desc: 'Offer supplies or financial support',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
       </svg>
     ),
   },
@@ -49,9 +39,7 @@ const RegisterPage = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [role, setRole] = useState(
-    ['VICTIM', 'DONOR', 'NGO'].includes(initialRole) ? initialRole : 'VICTIM'
-  );
+  const [role, setRole] = useState(initialRole === 'NGO' ? 'NGO' : 'VICTIM');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
