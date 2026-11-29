@@ -16,18 +16,16 @@ const getNavItems = (t) => ({
     { label: t('dashboard') || 'Dashboard', path: '/victim' },
     { label: t('reportFlood') || 'Report Flood', path: '/victim/create-report' },
     { label: t('myReports') || 'My Reports', path: '/victim/my-reports' },
-    { label: 'Donate Hub', path: '/donor' },
     { label: t('browseRequests') || 'Browse Requests', path: '/donor/browse-requests' },
     { label: t('myDonations') || 'My Donations', path: '/donor/my-donations' },
     { label: t('heatmap') || 'Heatmap', path: '/victim/heatmap' }
   ],
   DONOR: [
     { label: t('dashboard') || 'Dashboard', path: '/donor' },
-    { label: t('browseRequests') || 'Browse Requests', path: '/donor/browse-requests' },
-    { label: t('myDonations') || 'My Donations', path: '/donor/my-donations' },
-    { label: 'Flood Hub', path: '/victim' },
     { label: t('reportFlood') || 'Report Flood', path: '/victim/create-report' },
     { label: t('myReports') || 'My Reports', path: '/victim/my-reports' },
+    { label: t('browseRequests') || 'Browse Requests', path: '/donor/browse-requests' },
+    { label: t('myDonations') || 'My Donations', path: '/donor/my-donations' },
     { label: t('heatmap') || 'Heatmap', path: '/donor/heatmap' }
   ],
   NGO: [

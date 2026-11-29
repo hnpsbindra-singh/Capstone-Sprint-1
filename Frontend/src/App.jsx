@@ -18,14 +18,13 @@ const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
 const VerifyOtpPage = lazy(() => import('./pages/auth/VerifyOtpPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
 
-// Victim Pages (Lazy Loaded)
-const VictimDashboard = lazy(() => import('./pages/victim/VictimDashboard'));
+// Unified User Dashboard (shared for Victim & Donor)
+const UserDashboard = lazy(() => import('./pages/shared/UserDashboard'));
 const CreateReport = lazy(() => import('./pages/victim/CreateReport'));
 const MyReports = lazy(() => import('./pages/victim/MyReports'));
 const ReportAnalysis = lazy(() => import('./pages/victim/ReportAnalysis'));
 
 // Donor Pages (Lazy Loaded)
-const DonorDashboard = lazy(() => import('./pages/donor/DonorDashboard'));
 const BrowseRequests = lazy(() => import('./pages/donor/BrowseRequests'));
 const MyDonations = lazy(() => import('./pages/donor/MyDonations'));
 
@@ -71,18 +70,15 @@ function DashboardLayout() {
         {!isUnapprovedNgo && <Breadcrumb />}
         <Suspense fallback={<PageLoader />}>
           <Routes>
-            {/* Victim Routes (accessible by Victim & Donor) */}
+            {/* Unified User Routes (Victim & Donor share one dashboard and all features) */}
             <Route element={<ProtectedRoute role={['VICTIM', 'DONOR']} />}>
-              <Route path="victim" element={<VictimDashboard />} />
+              <Route path="user" element={<UserDashboard />} />
+              <Route path="victim" element={<UserDashboard />} />
               <Route path="victim/create-report" element={<CreateReport />} />
               <Route path="victim/my-reports" element={<MyReports />} />
               <Route path="victim/report-analysis" element={<ReportAnalysis />} />
               <Route path="victim/heatmap" element={<HeatmapPage role="VICTIM" />} />
-            </Route>
-
-            {/* Donor Routes (accessible by Donor & Victim) */}
-            <Route element={<ProtectedRoute role={['VICTIM', 'DONOR']} />}>
-              <Route path="donor" element={<DonorDashboard />} />
+              <Route path="donor" element={<UserDashboard />} />
               <Route path="donor/browse-requests" element={<BrowseRequests />} />
               <Route path="donor/my-donations" element={<MyDonations />} />
               <Route path="donor/heatmap" element={<HeatmapPage role="DONOR" />} />

@@ -22,8 +22,9 @@ const LABEL_MAP = {
 };
 
 const ROLE_LABEL = {
-  victim: 'Victim Portal',
-  donor:  'Donor Portal',
+  user:   'User Portal',
+  victim: 'User Portal',
+  donor:  'User Portal',
   ngo:    'NGO Portal',
   admin:  'Admin Portal',
 };
