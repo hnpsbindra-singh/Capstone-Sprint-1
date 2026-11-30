@@ -30,6 +30,11 @@ const donationSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    donorContactPhone: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     ngoRequestId: {
       type: String,
       required: true,

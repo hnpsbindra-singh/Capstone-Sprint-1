@@ -40,6 +40,11 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    mobileNumber: {
+      type: String,
+      default: '',
+      trim: true,
+    },
   },
   {
     collection: 'Users',

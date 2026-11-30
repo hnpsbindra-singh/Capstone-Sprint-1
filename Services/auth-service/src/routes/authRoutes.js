@@ -13,6 +13,7 @@ router.post('/send-reset-otp', (req, res, next) => authController.sendOtp(req, r
 router.put('/verify-reset-otp', (req, res, next) => authController.verifyResetOtp(req, res, next));
 router.post('/verify-reset-otp', (req, res, next) => authController.verifyResetOtp(req, res, next));
 router.get('/me', authMiddleware, (req, res, next) => authController.getMe(req, res, next));
+router.put('/profile', authMiddleware, (req, res, next) => authController.updateProfile(req, res, next));
 
 // Inter-service internal endpoints (Feign equivalent)
 router.get('/internal/user/:username', (req, res, next) => authController.getUserByUsername(req, res, next));

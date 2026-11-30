@@ -170,6 +170,19 @@ class AuthController {
       next(err);
     }
   }
+
+  async updateProfile(req, res, next) {
+    try {
+      const result = await authService.updateProfile(
+        req.user?.userId,
+        req.user?.username,
+        req.body
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 module.exports = new AuthController();

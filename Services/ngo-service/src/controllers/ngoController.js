@@ -3,7 +3,11 @@ const ngoService = require('../services/ngoService');
 class NgoController {
   async createRequest(req, res, next) {
     try {
-      const saved = await ngoService.createRequest(req.body, req.user.username);
+      const saved = await ngoService.createRequest(
+        req.body,
+        req.user.username,
+        req.user.mobileNumber || ''
+      );
       res.status(201).json(saved);
     } catch (err) {
       next(err);

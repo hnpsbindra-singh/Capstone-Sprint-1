@@ -83,3 +83,12 @@ export const getMe = async () => {
   const response = await API.get('/api/auth/me');
   return response.data;
 };
+
+/**
+ * Update authenticated user profile (name & optional mobileNumber)
+ * Backend: PUT /api/auth/profile
+ */
+export const updateProfile = async ({ name, mobileNumber }) => {
+  const response = await API.put('/api/auth/profile', { name, mobileNumber });
+  return response.data;
+};

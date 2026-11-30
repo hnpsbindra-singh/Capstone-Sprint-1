@@ -42,8 +42,9 @@ const ManageVictims = lazy(() => import('./pages/admin/ManageVictims'));
 const NgoRequests = lazy(() => import('./pages/admin/NgoRequests'));
 const AllDonations = lazy(() => import('./pages/admin/AllDonations'));
 
-// Heatmap page wrapper (shared across roles)
+// Heatmap & Shared Profile page wrappers (shared across roles)
 const HeatmapPage = lazy(() => import('./pages/shared/HeatmapPage'));
+const EditProfile = lazy(() => import('./pages/shared/EditProfile'));
 
 // 404 Not Found Page
 const NotFound = lazy(() => import('./pages/NotFound'));
@@ -103,6 +104,11 @@ function DashboardLayout() {
               <Route path="admin/ngo-requests" element={<NgoRequests />} />
               <Route path="admin/donations" element={<AllDonations />} />
               <Route path="admin/heatmap" element={<HeatmapPage role="ADMIN" />} />
+            </Route>
+
+            {/* Shared Authenticated Routes (All Roles) */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="profile" element={<EditProfile />} />
             </Route>
 
             {/* Catch-all 404 Route */}

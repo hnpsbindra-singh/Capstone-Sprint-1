@@ -20,6 +20,7 @@ function authMiddleware(req, res, next) {
       role: decoded.role,
       userId: decoded.userId,
       isApproved: decoded.isApproved !== false,
+      mobileNumber: decoded.mobileNumber || '',
     };
     next();
   } catch (err) {

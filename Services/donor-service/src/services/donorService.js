@@ -2,6 +2,7 @@ const Donation = require('../models/donationModel');
 const Notification = require('../models/notificationModel');
 const ngoClient = require('../clients/ngoClient');
 const victimClient = require('../clients/victimClient');
+const authClient = require('../clients/authClient');
 const emailService = require('./emailService');
 
 const DISPATCH_SLA_MS = 48 * 60 * 60 * 1000; // 48 hours to dispatch after acceptance
@@ -242,7 +243,7 @@ class DonorService {
   /**
    * Create a donation for an NGO request (reserves against total allocated quota)
    */
-  async createDonation({ donorId, ngoRequestId, itemName, quantity }) {
+  async createDonation({ donorId, donorContactPhone = '', ngoRequestId, itemName, quantity }) {
     await this.expireStaleDonations().catch(() => {});
 
     const cleanItem = String(itemName || '').trim();
@@ -288,10 +289,22 @@ class DonorService {
     const ngoContactEmail = ngoRequest.contactEmail || ngoRequest.ngoId || 'support@resqflow.org';
     const ngoDeliveryAddress = ngoRequest.deliveryAddress || 'Designated Regional Relief Hub';
     const ngoContactPhone = ngoRequest.contactPhone || '';
+
+    let resolvedDonorPhone = String(donorContactPhone || '').trim();
+    try {
+      const donorUser = await authClient.getUserByUsername(donorId);
+      if (donorUser?.mobileNumber) {
+        resolvedDonorPhone = String(donorUser.mobileNumber).trim();
+      }
+    } catch {
+      // Fallback cleanly to JWT claim or empty string
+    }
+
     const now = Date.now();
 
     const donation = new Donation({
       donorId,
+      donorContactPhone: resolvedDonorPhone,
       ngoRequestId: String(ngoRequestId),
       itemName: cleanItem,
       quantity: qty,
@@ -609,7 +622,34 @@ class DonorService {
       query.status = status;
     }
 
-    return Donation.find(query).sort({ donatedAt: -1, _id: -1 });
+    const donations = await Donation.find(query).sort({ donatedAt: -1, _id: -1 });
+    const missingPhoneDonors = [...new Set(
+      donations.filter((d) => !d.donorContactPhone && d.donorId).map((d) => d.donorId)
+    )];
+
+    if (missingPhoneDonors.length === 0) {
+      return donations;
+    }
+
+    const phoneMap = {};
+    await Promise.allSettled(
+      missingPhoneDonors.slice(0, 20).map(async (username) => {
+        try {
+          const u = await authClient.getUserByUsername(username);
+          if (u?.mobileNumber) phoneMap[username] = String(u.mobileNumber).trim();
+        } catch {
+          // Ignore transient auth lookups
+        }
+      })
+    );
+
+    return donations.map((d) => {
+      const obj = d.toObject();
+      if (!obj.donorContactPhone && phoneMap[obj.donorId]) {
+        obj.donorContactPhone = phoneMap[obj.donorId];
+      }
+      return obj;
+    });
   }
 
   /**

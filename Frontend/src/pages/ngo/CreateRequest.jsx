@@ -1,21 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { createRequest, getHeatmap } from '../../api/ngoApi';
 import toast from 'react-hot-toast';
-import { MdAddCircle, MdMyLocation, MdArrowBack, MdWarning, MdMap, MdFlood, MdLocationOn, MdLock } from 'react-icons/md';
+import { MdAddCircle, MdMyLocation, MdArrowBack, MdWarning, MdMap, MdFlood, MdLocationOn, MdLock, MdPhone } from 'react-icons/md';
 
 const CreateRequest = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { getUserId, getUsername, refreshUser } = useAuth();
+  const { getUserId, getUsername, getMobileNumber, refreshUser } = useAuth();
 
   const heatmapContext = location.state?.fromHeatmap || null;
   const initialEmail = (getUsername() || '').trim();
+  const initialPhone = (getMobileNumber() || '').trim();
 
   const [activeFloodZones, setActiveFloodZones] = useState([]);
   const [selectedZoneIndex, setSelectedZoneIndex] = useState('');
   const [registeredEmail, setRegisteredEmail] = useState(initialEmail);
+  const [registeredPhone, setRegisteredPhone] = useState(initialPhone);
+  const [profileChecked, setProfileChecked] = useState(Boolean(initialPhone));
 
   const [formData, setFormData] = useState({
     title: heatmapContext ? `Emergency Relief: Flood Zone (${heatmapContext.latitude.toFixed(3)}, ${heatmapContext.longitude.toFixed(3)})` : '',
@@ -24,7 +27,7 @@ const CreateRequest = () => {
     quantityNeeded: '',
     deliveryAddress: '',
     contactEmail: initialEmail,
-    contactPhone: '',
+    contactPhone: initialPhone,
     latitude: heatmapContext ? String(heatmapContext.latitude) : '',
     longitude: heatmapContext ? String(heatmapContext.longitude) : ''
   });
@@ -34,15 +37,23 @@ const CreateRequest = () => {
 
   useEffect(() => {
     let active = true;
-    const syncNgoEmail = async () => {
+    const syncNgoProfile = async () => {
       const me = await refreshUser();
-      const canonical = (me?.username || getUsername() || '').trim();
-      if (active && canonical) {
-        setRegisteredEmail(canonical);
-        setFormData((prev) => ({ ...prev, contactEmail: canonical }));
+      if (!active) return;
+      const canonicalEmail = (me?.username || getUsername() || '').trim();
+      const canonicalPhone = (me?.mobileNumber ?? getMobileNumber() ?? '').trim();
+      if (canonicalEmail) {
+        setRegisteredEmail(canonicalEmail);
       }
+      setRegisteredPhone(canonicalPhone);
+      setProfileChecked(true);
+      setFormData((prev) => ({
+        ...prev,
+        contactEmail: canonicalEmail || prev.contactEmail,
+        contactPhone: canonicalPhone
+      }));
     };
-    syncNgoEmail();
+    syncNgoProfile();
     return () => { active = false; };
   }, []);
 
@@ -91,7 +102,7 @@ const CreateRequest = () => {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    if (name === 'contactEmail') return;
+    if (name === 'contactEmail' || name === 'contactPhone') return;
     setFormData((prev) => ({
       ...prev,
       [name]: value
@@ -164,6 +175,12 @@ const CreateRequest = () => {
       return;
     }
 
+    const canonicalPhone = (registeredPhone || formData.contactPhone || '').trim();
+    if (!canonicalPhone) {
+      toast.error('Please add your mobile number in Edit Profile before posting a resource request.');
+      return;
+    }
+
     const latNum = parseFloat(formData.latitude);
     const lngNum = parseFloat(formData.longitude);
 
@@ -179,7 +196,7 @@ const CreateRequest = () => {
       quantityNeeded: qty,
       deliveryAddress: formData.deliveryAddress.trim(),
       contactEmail: canonicalEmail,
-      contactPhone: formData.contactPhone.trim(),
+      contactPhone: canonicalPhone,
       latitude: latNum,
       longitude: lngNum
     };
@@ -236,6 +253,54 @@ const CreateRequest = () => {
                   Coordinates: <strong>{heatmapContext.latitude.toFixed(4)}, {heatmapContext.longitude.toFixed(4)}</strong> ({heatmapContext.reportCount || 1} reported incidents). Location and description have been auto-populated below.
                 </p>
               </div>
+            </div>
+          )}
+
+          {profileChecked && !registeredPhone && (
+            <div
+              role="alert"
+              style={{
+                background: '#fffbeb',
+                border: '1.5px solid #f59e0b',
+                borderRadius: 'var(--radius-md)',
+                padding: '1rem 1.25rem',
+                marginBottom: '1.5rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '0.875rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', flex: '1 1 260px', minWidth: 0 }}>
+                <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: 'rgba(245, 158, 11, 0.18)', color: '#b45309', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem', flexShrink: 0 }}>
+                  <MdPhone />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#92400e' }}>
+                    Mobile Number Required Before Posting Requests
+                  </div>
+                  <p style={{ fontSize: '0.8125rem', color: '#78350f', marginTop: '0.2rem', marginBottom: 0, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
+                    Add an official mobile number in your profile first. Once saved, it is automatically attached and locked on all your NGO relief requests.
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/profile"
+                state={{ fromCreateRequest: true }}
+                className="btn btn-primary btn-sm"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0,
+                  textDecoration: 'none',
+                }}
+              >
+                <MdPhone size={15} />
+                Add Mobile Number
+              </Link>
             </div>
           )}
 
@@ -394,18 +459,65 @@ const CreateRequest = () => {
                 </div>
 
                 <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label" htmlFor="contactPhone">
-                    Contact Phone Number
+                  <label
+                    className="form-label"
+                    htmlFor="contactPhone"
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}
+                  >
+                    <span>
+                      NGO Contact Mobile <span style={{ color: 'var(--color-critical)' }}>*</span>
+                    </span>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '3px',
+                        fontSize: '0.7rem',
+                        fontWeight: 700,
+                        color: registeredPhone ? '#475569' : '#92400e',
+                        background: registeredPhone ? '#e2e8f0' : '#fef3c7',
+                        padding: '2px 7px',
+                        borderRadius: '9999px',
+                      }}
+                    >
+                      <MdLock size={11} /> {registeredPhone ? 'Registered Account' : 'Profile Required'}
+                    </span>
                   </label>
                   <input
                     id="contactPhone"
                     name="contactPhone"
                     type="tel"
                     className="form-input"
-                    placeholder="e.g. +91 98765 43210"
-                    value={formData.contactPhone}
-                    onChange={handleChange}
+                    placeholder="Not set — add mobile number in Edit Profile"
+                    value={registeredPhone || formData.contactPhone}
+                    readOnly
+                    aria-readonly="true"
+                    style={{
+                      backgroundColor: registeredPhone ? '#f1f5f9' : '#fffbeb',
+                      borderColor: registeredPhone ? '#cbd5e1' : '#f59e0b',
+                      color: registeredPhone ? '#475569' : '#92400e',
+                      cursor: 'not-allowed',
+                      fontWeight: 600,
+                    }}
+                    required
                   />
+                  <div style={{ fontSize: '0.72rem', color: registeredPhone ? 'var(--text-muted)' : '#b45309', marginTop: '0.3rem', overflowWrap: 'anywhere' }}>
+                    {registeredPhone ? (
+                      <>
+                        Auto-fetched from your NGO profile and locked.{' '}
+                        <Link to="/profile" state={{ fromCreateRequest: true }} style={{ color: 'var(--accent-ocean)', fontWeight: 700, textDecoration: 'underline' }}>
+                          Update in Edit Profile
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        Required before creating a request.{' '}
+                        <Link to="/profile" state={{ fromCreateRequest: true }} style={{ color: '#b45309', fontWeight: 800, textDecoration: 'underline' }}>
+                          Add Mobile Number now
+                        </Link>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -505,7 +617,8 @@ const CreateRequest = () => {
               <button
                 type="submit"
                 className="btn btn-primary"
-                disabled={loading}
+                disabled={loading || !registeredPhone}
+                title={!registeredPhone ? 'Add your mobile number in Edit Profile before posting a request' : undefined}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', minWidth: '160px', justifyContent: 'center' }}
               >
                 {loading ? (

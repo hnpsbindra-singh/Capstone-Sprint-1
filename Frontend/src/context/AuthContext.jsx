@@ -89,6 +89,10 @@ export const AuthProvider = ({ children }) => {
     return user?.sub;
   };
 
+  const getMobileNumber = () => {
+    return user?.mobileNumber || '';
+  };
+
   const refreshUser = async () => {
     try {
       const data = await getMe();
@@ -113,6 +117,7 @@ export const AuthProvider = ({ children }) => {
         getUserId,
         getRole,
         getUsername,
+        getMobileNumber,
         refreshUser
       }}
     >

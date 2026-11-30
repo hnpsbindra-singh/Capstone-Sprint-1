@@ -160,21 +160,24 @@ class AuthService {
       throw err;
     }
 
-    const isApproved = user.isApproved !== false;
+    const token = this.buildToken(user);
 
-    // Spring Boot JwtUtils claim format with approval status
-    const token = jwt.sign(
+    return token;
+  }
+
+  buildToken(user) {
+    const isApproved = user.isApproved !== false;
+    return jwt.sign(
       {
         role: user.role,
         userId: user._id.toString(),
         isApproved,
         name: user.name,
+        mobileNumber: user.mobileNumber || '',
       },
       config.jwt.secret,
       { subject: user.username, algorithm: 'HS256', expiresIn: config.jwt.expiresIn }
     );
-
-    return token;
   }
 
   /**
@@ -441,7 +444,7 @@ class AuthService {
   }
 
   /**
-   * Get current authenticated user profile and fresh token with updated approval status
+   * Get current authenticated user profile and fresh token with updated status
    */
   async getMe(userId, username) {
     let user;
@@ -458,18 +461,7 @@ class AuthService {
     }
 
     const isApproved = user.isApproved !== false;
-
-    // Issue refreshed token with latest status
-    const token = jwt.sign(
-      {
-        role: user.role,
-        userId: user._id.toString(),
-        isApproved,
-        name: user.name,
-      },
-      config.jwt.secret,
-      { subject: user.username, algorithm: 'HS256', expiresIn: config.jwt.expiresIn }
-    );
+    const token = this.buildToken(user);
 
     return {
       user: {
@@ -477,6 +469,75 @@ class AuthService {
         name: user.name,
         username: user.username,
         role: user.role,
+        mobileNumber: user.mobileNumber || '',
+        isApproved,
+        isBlocked: Boolean(user.isBlocked),
+        isVerified: Boolean(user.Isverified),
+      },
+      token,
+    };
+  }
+
+  /**
+   * Update authenticated user's profile (name & optional mobileNumber)
+   */
+  async updateProfile(userId, username, { name, mobileNumber } = {}) {
+    let user;
+    if (userId) {
+      user = await User.findById(userId);
+    }
+    if (!user && username) {
+      user = await User.findOne({ username: username.toLowerCase().trim() });
+    }
+    if (!user) {
+      const err = new Error('User not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (name !== undefined) {
+      const cleanName = String(name || '').trim();
+      if (!cleanName || cleanName.length < 2) {
+        const err = new Error('Display name must be at least 2 characters');
+        err.statusCode = 400;
+        throw err;
+      }
+      if (cleanName.length > 80) {
+        const err = new Error('Display name must not exceed 80 characters');
+        err.statusCode = 400;
+        throw err;
+      }
+      user.name = cleanName;
+    }
+
+    if (mobileNumber !== undefined) {
+      const rawPhone = String(mobileNumber || '').trim();
+      if (rawPhone === '') {
+        user.mobileNumber = '';
+      } else {
+        const compactPhone = rawPhone.replace(/[\s\-()]/g, '');
+        if (!/^\+?[0-9]{10,15}$/.test(compactPhone)) {
+          const err = new Error('Please enter a valid mobile number (10 to 15 digits, optional leading +)');
+          err.statusCode = 400;
+          throw err;
+        }
+        user.mobileNumber = compactPhone;
+      }
+    }
+
+    await user.save();
+
+    const isApproved = user.isApproved !== false;
+    const token = this.buildToken(user);
+
+    return {
+      message: 'Profile updated successfully',
+      user: {
+        id: user._id,
+        name: user.name,
+        username: user.username,
+        role: user.role,
+        mobileNumber: user.mobileNumber || '',
         isApproved,
         isBlocked: Boolean(user.isBlocked),
         isVerified: Boolean(user.Isverified),

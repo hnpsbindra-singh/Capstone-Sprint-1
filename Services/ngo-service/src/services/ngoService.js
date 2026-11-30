@@ -56,9 +56,9 @@ class NgoService {
       latitude,
       longitude,
       deliveryAddress,
-      contactPhone,
     },
-    ngoId
+    ngoId,
+    ngoPhoneFallback = ''
   ) {
     if (!title || !resourceNeeded || !quantityNeeded || latitude == null || longitude == null) {
       const err = new Error('title, resourceNeeded, quantityNeeded, latitude, longitude required');
@@ -101,15 +101,27 @@ class NgoService {
       }
     }
 
-    // Always enforce NGO's registered email
+    // Always resolve & enforce the NGO's registered email and verified mobile number
     let registeredEmail = String(ngoId || '').toLowerCase().trim();
+    let registeredPhone = String(ngoPhoneFallback || '').trim();
     try {
       const ngoUser = await authClient.getUserByUsername(ngoId);
       if (ngoUser?.username) {
         registeredEmail = String(ngoUser.username).toLowerCase().trim();
       }
+      if (ngoUser) {
+        registeredPhone = String(ngoUser.mobileNumber || '').trim();
+      }
     } catch (authErr) {
-      console.warn('[NGO Service] Using authenticated JWT subject as registered email:', authErr.message);
+      console.warn('[NGO Service] Using authenticated JWT claims for NGO profile:', authErr.message);
+    }
+
+    if (!registeredPhone) {
+      const err = new Error(
+        'Please add your official mobile number in Edit Profile before creating a resource request.'
+      );
+      err.statusCode = 400;
+      throw err;
     }
 
     const ngoRequest = new NgoRequest({
@@ -123,7 +135,7 @@ class NgoService {
       quantityReceived: 0,
       deliveryAddress: deliveryAddress?.trim() || 'Central NGO Regional Camp',
       contactEmail: registeredEmail,
-      contactPhone: contactPhone?.trim() || '',
+      contactPhone: registeredPhone,
       status: 'OPEN',
       location: {
         type: 'Point',

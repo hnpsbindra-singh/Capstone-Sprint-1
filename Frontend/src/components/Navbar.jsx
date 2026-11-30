@@ -8,7 +8,8 @@ import {
   MdArrowForward,
   MdOpenInNew,
   MdNotificationsNone,
-  MdDoneAll
+  MdDoneAll,
+  MdEdit
 } from 'react-icons/md';
 import { AuthContext, useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -364,6 +365,32 @@ const Navbar = () => {
           display: flex;
           align-items: center;
           gap: 8px;
+        }
+
+        .app-user-profile-link {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          text-decoration: none;
+          color: inherit;
+          border-radius: 9999px;
+          padding: 1px 4px 1px 0;
+          min-height: unset !important;
+          min-width: unset !important;
+          transition: opacity 140ms ease;
+        }
+
+        .app-user-profile-link:hover {
+          opacity: 0.78;
+        }
+
+        @media (max-width: 960px) {
+          .app-user-profile-link {
+            padding: 0;
+          }
+          .app-user-edit-icon {
+            display: none;
+          }
         }
 
         .app-user-avatar {
@@ -940,12 +967,31 @@ const Navbar = () => {
 
             {/* User Capsule */}
             <div className="app-user-pill">
-              <div className="app-user-avatar" title={username || roleTheme.label}>
-                {initials}
-              </div>
-              {username ? (
-                <span className="app-user-name" title={username}>{username}</span>
-              ) : null}
+              {!isUnapprovedNgo ? (
+                <Link
+                  to="/profile"
+                  className="app-user-profile-link"
+                  title="Edit Profile & Mobile Number"
+                  aria-label="Edit Profile"
+                >
+                  <div className="app-user-avatar">
+                    {initials}
+                  </div>
+                  {username ? (
+                    <span className="app-user-name">{username}</span>
+                  ) : null}
+                  <MdEdit size={13} className="app-user-edit-icon" style={{ color: '#71717a', flexShrink: 0 }} />
+                </Link>
+              ) : (
+                <>
+                  <div className="app-user-avatar" title={username || roleTheme.label}>
+                    {initials}
+                  </div>
+                  {username ? (
+                    <span className="app-user-name" title={username}>{username}</span>
+                  ) : null}
+                </>
+              )}
               <button
                 type="button"
                 onClick={logout}
@@ -1086,6 +1132,18 @@ const Navbar = () => {
                   <MdArrowForward size={16} style={{ opacity: 0.6 }} />
                 </NavLink>
               ))}
+              {!isUnapprovedNgo && (
+                <NavLink
+                  to="/profile"
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) => `app-drawer-nav-link ${isActive ? 'active' : ''}`}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <MdEdit size={16} /> Edit Profile
+                  </span>
+                  <MdArrowForward size={16} style={{ opacity: 0.6 }} />
+                </NavLink>
+              )}
             </nav>
 
             {/* Actions & Sign Out */}

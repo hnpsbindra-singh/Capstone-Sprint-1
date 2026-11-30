@@ -16,6 +16,7 @@ class DonorController {
       const { itemName, quantity } = req.body;
       const donation = await donorService.createDonation({
         donorId: req.user.username,
+        donorContactPhone: req.user.mobileNumber || '',
         ngoRequestId,
         itemName,
         quantity,

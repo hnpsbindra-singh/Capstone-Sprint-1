@@ -16,7 +16,8 @@ import {
   MdClose,
   MdAccessTime,
   MdCancel,
-  MdWarning
+  MdWarning,
+  MdPhone
 } from 'react-icons/md';
 
 const REJECT_PRESETS = [
@@ -323,6 +324,32 @@ const ManageDonations = () => {
                   <div className="dt-cell-stack">
                     <span className="dt-cell-primary">{d.itemName || 'N/A'}</span>
                     <span className="dt-cell-secondary">Donor: {d.donorId || 'Anonymous'}</span>
+                    {d.donorContactPhone ? (
+                      <a
+                        href={`tel:${d.donorContactPhone}`}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontSize: '0.74rem',
+                          fontWeight: 700,
+                          color: '#0369a1',
+                          textDecoration: 'none',
+                          marginTop: '2px',
+                          minHeight: 'unset',
+                          overflowWrap: 'anywhere',
+                        }}
+                        title="Call donor"
+                      >
+                        <MdPhone size={12} style={{ flexShrink: 0 }} />
+                        <span>{d.donorContactPhone}</span>
+                      </a>
+                    ) : (
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                        Phone: Not provided
+                      </span>
+                    )}
                   </div>
                 </div>
               ),
@@ -475,6 +502,35 @@ const ManageDonations = () => {
                   <span>Qty: <strong style={{ color: '#0284c7' }}>{donation.quantity}</strong></span>
                   <span className="admin-card-id">Donor: {donation.donorId || 'Anonymous'}</span>
                 </div>
+                {donation.donorContactPhone ? (
+                  <a
+                    href={`tel:${donation.donorContactPhone}`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      color: '#0369a1',
+                      background: 'rgba(2, 132, 199, 0.08)',
+                      border: '1px solid rgba(2, 132, 199, 0.2)',
+                      padding: '4px 9px',
+                      borderRadius: '6px',
+                      alignSelf: 'flex-start',
+                      textDecoration: 'none',
+                      minHeight: 'unset',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    <MdPhone size={13} style={{ flexShrink: 0 }} />
+                    <span>{donation.donorContactPhone}</span>
+                  </a>
+                ) : (
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <MdPhone size={13} style={{ opacity: 0.6 }} />
+                    <span>Donor Phone: Not provided</span>
+                  </div>
+                )}
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <MdAccessTime size={13} style={{ color: '#0284c7' }} />
                   <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>
@@ -578,6 +634,19 @@ const ManageDonations = () => {
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Donor:</span>
                 <strong>{verifyModalDonation.donorId || 'Anonymous'}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '4px' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Donor Mobile:</span>
+                {verifyModalDonation.donorContactPhone ? (
+                  <a
+                    href={`tel:${verifyModalDonation.donorContactPhone}`}
+                    style={{ fontWeight: 700, color: '#0369a1', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '4px', minHeight: 'unset' }}
+                  >
+                    <MdPhone size={13} /> {verifyModalDonation.donorContactPhone}
+                  </a>
+                ) : (
+                  <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Not provided</span>
+                )}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Donated At:</span>

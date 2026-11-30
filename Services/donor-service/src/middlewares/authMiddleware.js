@@ -14,6 +14,7 @@ function authMiddleware(req, res, next) {
       username: decoded.sub,
       role: decoded.role,
       userId: decoded.userId,
+      mobileNumber: decoded.mobileNumber || '',
     };
     next();
   } catch (err) {
