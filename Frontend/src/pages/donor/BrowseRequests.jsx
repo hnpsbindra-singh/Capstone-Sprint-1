@@ -98,8 +98,9 @@ const BrowseRequests = () => {
     if (req?.remainingAvailable !== undefined) {
       return Math.max(0, Number(req.remainingAvailable) || 0);
     }
-    const allocated = (Number(req?.quantityReceived) || 0) + (Number(req?.quantityCommitted) || 0) + (Number(req?.quantityPledged) || 0);
-    return Math.max(0, needed - allocated);
+    // Only delivered + accepted/dispatched (committed) donations close open capacity; PENDING pledges remain open until NGO accepts
+    const occupied = (Number(req?.quantityReceived) || 0) + (Number(req?.quantityCommitted) || 0);
+    return Math.max(0, needed - occupied);
   };
 
   const handleOpenModal = (req) => {
@@ -411,7 +412,7 @@ const BrowseRequests = () => {
           {[
             { label: 'Total Requests', value: requests.length, icon: <MdInventory />, color: '#0284c7' },
             { label: 'Open',           value: requests.filter(r => getOpenUnits(r) > 0).length, icon: <MdFireTruck />, color: '#ea580c' },
-            { label: 'Fully Pledged',  value: requests.filter(r => getOpenUnits(r) === 0).length, icon: <MdCheckCircle />, color: '#059669' },
+            { label: 'Accepted / Full', value: requests.filter(r => getOpenUnits(r) === 0).length, icon: <MdCheckCircle />, color: '#059669' },
           ].map(s => (
             <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.5rem 1rem' }}>
               <span style={{ color: s.color, fontSize: '1.1rem' }}>{s.icon}</span>
@@ -476,7 +477,8 @@ const BrowseRequests = () => {
             {paged.map((req, index) => {
               const needed    = req.quantityNeeded   || 0;
               const received  = req.quantityReceived || 0;
-              const inFlight  = (req.quantityCommitted || 0) + (req.quantityPledged || 0);
+              const committed = req.quantityCommitted || 0;
+              const pledged   = req.quantityPledged   || 0;
               const remaining = getOpenUnits(req);
               const pct       = needed > 0 ? Math.min(100, Math.round((received / needed) * 100)) : 0;
               const fullyAllocated = remaining === 0;
@@ -511,7 +513,7 @@ const BrowseRequests = () => {
                     </h3>
                     {fullyAllocated ? (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', background: 'rgba(5,150,105,0.1)', color: '#059669', border: '1px solid rgba(5,150,105,0.3)', padding: '2px 8px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                        <MdCheckCircle size={11} /> {received >= needed ? 'DELIVERED' : 'ALL PLEDGED'}
+                        <MdCheckCircle size={11} /> {received >= needed ? 'DELIVERED' : 'ALL ACCEPTED'}
                       </span>
                     ) : (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', background: urgency.bg, color: urgency.color, border: `1px solid ${urgency.border}`, padding: '2px 8px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: 800, whiteSpace: 'nowrap' }}>
@@ -563,10 +565,10 @@ const BrowseRequests = () => {
 
                   {/* Progress section */}
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.79rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.4rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.79rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.25rem' }}>
                       <span>Delivered: <strong style={{ color: 'var(--text-primary)' }}>{pct}%</strong></span>
                       <span style={{ color: 'var(--text-muted)' }}>
-                        {received} / {needed} received{inFlight > 0 ? ` (${inFlight} pledged)` : ''}
+                        {received} / {needed} received{committed > 0 ? ` (${committed} accepted)` : ''}
                       </span>
                     </div>
                     <div style={{ height: '7px', background: '#e2e8f0', borderRadius: '99px', overflow: 'hidden' }}>
@@ -574,8 +576,8 @@ const BrowseRequests = () => {
                     </div>
                     <div style={{ fontSize: '0.75rem', marginTop: '0.4rem', fontWeight: 600, color: fullyAllocated ? '#059669' : '#ea580c' }}>
                       {fullyAllocated
-                        ? (received >= needed ? 'Goal physically delivered!' : 'All needed units currently pledged / in transit')
-                        : `${remaining} units still needed`}
+                        ? (received >= needed ? 'Goal physically delivered!' : 'All needed units accepted & in transit')
+                        : `${remaining} units still needed${pledged > 0 ? ` (${pledged} awaiting NGO review)` : ''}`}
                     </div>
                   </div>
 
@@ -587,7 +589,7 @@ const BrowseRequests = () => {
                       disabled={fullyAllocated}
                     >
                       {fullyAllocated
-                        ? <><MdCheckCircle /> {received >= needed ? 'Goal Reached' : 'Fully Pledged'}</>
+                        ? <><MdCheckCircle /> {received >= needed ? 'Goal Reached' : 'All Units Accepted'}</>
                         : <><MdVolunteerActivism /> Donate Now</>
                       }
                     </button>

@@ -200,7 +200,8 @@ class DonorService {
         pendingQty: row.pendingQty || 0,
         committedQty: row.committedQty || 0,
         deliveredQty: row.deliveredQty || 0,
-        allocatedQty: (row.pendingQty || 0) + (row.committedQty || 0) + (row.deliveredQty || 0),
+        // Only ACCEPTED, DISPATCHED, and DELIVERED reserve quota; unaccepted PENDING pledges keep the request open
+        allocatedQty: (row.committedQty || 0) + (row.deliveredQty || 0),
       };
     }
     return map;
@@ -272,7 +273,7 @@ class DonorService {
     const remaining = Math.max(0, (Number(ngoRequest.quantityNeeded) || 0) - alloc.allocatedQty);
 
     if (remaining <= 0) {
-      const err = new Error('All required units for this request are currently pledged or awaiting delivery');
+      const err = new Error('All required units for this request have already been accepted or delivered');
       err.statusCode = 400;
       throw err;
     }
