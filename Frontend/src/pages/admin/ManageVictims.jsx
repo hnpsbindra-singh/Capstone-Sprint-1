@@ -21,7 +21,9 @@ import {
   MdCheck,
   MdClose,
   MdVisibility,
-  MdVisibilityOff
+  MdVisibilityOff,
+  MdDownload,
+  MdPhone
 } from 'react-icons/md';
 import { getAllUsers, setUserBlockStatus, createAdmin, setNgoApprovalStatus } from '../../api/adminApi';
 import { useAuth } from '../../context/AuthContext';
@@ -251,22 +253,52 @@ const ManageVictims = () => {
     const roleMatch = roleFilter === 'ALL' || (u.role || '').toUpperCase() === roleFilter;
     const nameMatch = (u.name || '').toLowerCase().includes(searchTerm.toLowerCase());
     const userMatch = (u.username || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesSearch = nameMatch || userMatch;
+    const phoneMatch = (u.mobileNumber || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch = nameMatch || userMatch || phoneMatch;
     const blocked = isUserBlocked(u);
     const isNgoPending = (u.role || '').toUpperCase() === 'NGO' && u.isApproved === false;
+    const missingPhone = !String(u.mobileNumber || '').trim();
 
     if (!roleMatch) return false;
     if (statusFilter === 'BLOCKED') return matchesSearch && blocked;
     if (statusFilter === 'ACTIVE') return matchesSearch && !blocked && !isNgoPending;
     if (statusFilter === 'PENDING') return matchesSearch && isNgoPending;
+    if (statusFilter === 'MISSING_PHONE') return matchesSearch && missingPhone;
     return matchesSearch;
   });
 
   const roleFilteredUsers = roleFilter === 'ALL' ? users : users.filter(u => (u.role || '').toUpperCase() === roleFilter);
   const totalBlocked = roleFilteredUsers.filter(isUserBlocked).length;
   const totalActive = roleFilteredUsers.length - totalBlocked;
+  const totalMissingPhone = roleFilteredUsers.filter(u => !String(u.mobileNumber || '').trim()).length;
 
   const countByRole = (role) => users.filter(u => (u.role || '').toUpperCase() === role).length;
+
+  const exportUsersToCSV = () => {
+    if (!filteredUsers.length) {
+      toast.error('No user accounts available to export.');
+      return;
+    }
+    const headers = ['Account ID', 'Name', 'Email / Username', 'Mobile Number', 'Role', 'Verified', 'NGO Approved', 'Status'];
+    const rows = filteredUsers.map((u) => [
+      `"${u._id || u.id || ''}"`,
+      `"${(u.name || '').replace(/"/g, '""')}"`,
+      `"${(u.username || '').replace(/"/g, '""')}"`,
+      `"${(u.mobileNumber || 'Not provided').replace(/"/g, '""')}"`,
+      `"${(u.role || 'VICTIM').toUpperCase()}"`,
+      u.Isverified ? 'Yes' : 'No',
+      u.role === 'NGO' ? (u.isApproved === false ? 'Pending' : 'Approved') : 'N/A',
+      isUserBlocked(u) ? 'BLOCKED' : 'ACTIVE',
+    ]);
+    const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const a = document.createElement('a');
+    a.setAttribute('href', encodeURI(csv));
+    a.setAttribute('download', `Admin_Accounts_${roleFilter}_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast.success('Accounts CSV exported!');
+  };
 
   return (
     <div className="page-container animate-fade-in-up">
@@ -280,6 +312,14 @@ const ManageVictims = () => {
           </p>
         </div>
         <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn-export-csv"
+            onClick={exportUsersToCSV}
+            disabled={filteredUsers.length === 0}
+          >
+            <MdDownload /> Export CSV
+          </button>
           <button
             className="btn btn-primary"
             onClick={() => setAddAdminModalOpen(true)}
@@ -454,6 +494,7 @@ const ManageVictims = () => {
               { key: 'ALL', label: `All (${roleFilteredUsers.length})` },
               { key: 'ACTIVE', label: `Active (${totalActive})` },
               { key: 'BLOCKED', label: `Blocked (${totalBlocked})` },
+              { key: 'MISSING_PHONE', label: `Missing Mobile (${totalMissingPhone})` },
               ...(pendingNgosCount > 0 || roleFilter === 'NGO'
                 ? [{ key: 'PENDING', label: `Pending Approval (${pendingNgosCount})` }]
                 : [])
@@ -519,6 +560,9 @@ const ManageVictims = () => {
                       </div>
                       <span className="dt-cell-secondary" style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.74rem' }}>
                         {targetUser.username}
+                      </span>
+                      <span style={{ fontSize: '0.71rem', color: targetUser.mobileNumber ? '#0369a1' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: targetUser.mobileNumber ? 600 : 400 }}>
+                        <MdPhone size={11} /> {targetUser.mobileNumber || 'No mobile number'}
                       </span>
                     </div>
                   </div>
@@ -795,8 +839,11 @@ const ManageVictims = () => {
                           </span>
                         )}
                       </div>
-                      <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>
                         {targetUser.username}
+                      </div>
+                      <div style={{ fontSize: '0.73rem', color: targetUser.mobileNumber ? '#0369a1' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '3px', marginTop: '2px', fontWeight: targetUser.mobileNumber ? 600 : 400 }}>
+                        <MdPhone size={11} /> {targetUser.mobileNumber || 'No mobile number'}
                       </div>
                     </div>
                   </div>
@@ -1089,7 +1136,7 @@ const ManageVictims = () => {
                 🛡️ <strong>Admin Authority:</strong> This account will be created directly with active & verified status, granting full access to manage accounts, block users, and approve NGOs.
               </div>
 
-              <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+              <div className="modal-actions" style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
                 <button
                   type="button"
                   className="btn btn-secondary"

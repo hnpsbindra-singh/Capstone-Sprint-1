@@ -92,7 +92,7 @@ const AnalyticsDashboard = ({ reports = [], donations = [] }) => {
           </span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', alignItems: 'flex-end', gap: '0.75rem', height: '168px', paddingTop: '1rem', borderBottom: '1px solid var(--border-subtle)' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', alignItems: 'flex-end', gap: '0.5rem', height: '168px', paddingTop: '1rem', borderBottom: '1px solid var(--border-subtle)' }}>
           {logisticsStages.map((stage) => {
             const barHeight = donations.length === 0
               ? 8
@@ -100,7 +100,7 @@ const AnalyticsDashboard = ({ reports = [], donations = [] }) => {
                 ? 8
                 : Math.max(18, Math.round((stage.count / maxDonationBucket) * 118));
             return (
-              <div key={stage.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.45rem' }}>
+              <div key={stage.label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
                 <span style={{ fontSize: '0.875rem', fontWeight: 800, color: stage.color, fontVariantNumeric: 'tabular-nums' }}>
                   {stage.count}
                 </span>
@@ -115,7 +115,7 @@ const AnalyticsDashboard = ({ reports = [], donations = [] }) => {
                     transition: 'height 0.45s cubic-bezier(0.16, 1, 0.3, 1)'
                   }}
                 />
-                <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-secondary)', paddingBottom: '0.45rem', textAlign: 'center' }}>
+                <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-secondary)', paddingBottom: '0.45rem', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
                   {stage.label}
                 </span>
               </div>

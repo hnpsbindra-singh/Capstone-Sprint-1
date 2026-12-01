@@ -26,6 +26,7 @@ const ReportAnalysis = lazy(() => import('./pages/victim/ReportAnalysis'));
 
 // Donor Pages (Lazy Loaded)
 const BrowseRequests = lazy(() => import('./pages/donor/BrowseRequests'));
+const NgoProfile = lazy(() => import('./pages/donor/NgoProfile'));
 const MyDonations = lazy(() => import('./pages/donor/MyDonations'));
 const DonationDetails = lazy(() => import('./pages/donor/DonationDetails'));
 
@@ -84,6 +85,7 @@ function DashboardLayout() {
               <Route path="victim/heatmap" element={<HeatmapPage role="VICTIM" />} />
               <Route path="donor" element={<UserDashboard />} />
               <Route path="donor/browse-requests" element={<BrowseRequests />} />
+              <Route path="donor/ngo-profile" element={<NgoProfile />} />
               <Route path="donor/my-donations" element={<MyDonations />} />
               <Route path="donor/donation-details" element={<DonationDetails />} />
               <Route path="donor/heatmap" element={<HeatmapPage role="DONOR" />} />

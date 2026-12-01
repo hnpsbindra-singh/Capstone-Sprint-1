@@ -432,7 +432,7 @@ const CreateReport = () => {
     <div className="page-container animate-fade-in-up" style={{ maxWidth: '720px', margin: '0 auto' }}>
       
       {/* Top Breadcrumb / Back Button */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
         {step === 'camera' ? (
           <button 
             type="button"

@@ -20,11 +20,19 @@ const CreateRequest = () => {
   const [registeredPhone, setRegisteredPhone] = useState(initialPhone);
   const [profileChecked, setProfileChecked] = useState(Boolean(initialPhone));
 
+  const deriveZoneUrgency = (sev) => {
+    const score = Number(sev) || 0;
+    if (score >= 8) return 'CRITICAL';
+    if (score >= 5) return 'HIGH';
+    return 'STANDARD';
+  };
+
   const [formData, setFormData] = useState({
     title: heatmapContext ? `Emergency Relief: Flood Zone (${heatmapContext.latitude.toFixed(3)}, ${heatmapContext.longitude.toFixed(3)})` : '',
     description: heatmapContext ? `Emergency resource mobilization for disaster sector with risk level ${heatmapContext.riskLevel || 'HIGH'} (Severity: ${(heatmapContext.averageSeverity || heatmapContext.severityScore || 7).toFixed(1)}/10, ${heatmapContext.reportCount || 1} active distress reports).` : '',
     resourceNeeded: '',
     quantityNeeded: '',
+    urgency: heatmapContext ? deriveZoneUrgency(heatmapContext.averageSeverity || heatmapContext.severityScore) : 'HIGH',
     deliveryAddress: '',
     contactEmail: initialEmail,
     contactPhone: initialPhone,
@@ -73,6 +81,7 @@ const CreateRequest = () => {
               ...prev,
               latitude: String(first.latitude),
               longitude: String(first.longitude),
+              urgency: deriveZoneUrgency(first.averageSeverity || first.severityScore),
               title: prev.title || `Emergency Relief: Flood Sector (${first.latitude.toFixed(3)}, ${first.longitude.toFixed(3)})`,
               description: prev.description || `Relief supply mobilization for flood emergency (Risk: ${first.riskLevel || 'HIGH'}, Severity: ${Number(first.averageSeverity || 7).toFixed(1)}/10, ${first.reportCount || 1} reports).`
             }));
@@ -94,6 +103,7 @@ const CreateRequest = () => {
         ...prev,
         latitude: String(z.latitude),
         longitude: String(z.longitude),
+        urgency: deriveZoneUrgency(z.averageSeverity || z.severityScore),
         title: `Emergency Relief: Flood Sector (${z.latitude.toFixed(3)}, ${z.longitude.toFixed(3)})`,
         description: `Emergency resource mobilization for disaster sector with risk level ${z.riskLevel || 'HIGH'} (Severity: ${(z.averageSeverity || z.severityScore || 7).toFixed(1)}/10, ${z.reportCount || 1} active distress reports).`
       }));
@@ -194,6 +204,7 @@ const CreateRequest = () => {
       description: formData.description.trim(),
       resourceNeeded: formData.resourceNeeded.trim(),
       quantityNeeded: qty,
+      urgency: formData.urgency || 'HIGH',
       deliveryAddress: formData.deliveryAddress.trim(),
       contactEmail: canonicalEmail,
       contactPhone: canonicalPhone,
@@ -217,12 +228,12 @@ const CreateRequest = () => {
   return (
     <div className="page-container animate-fade-in-up">
       {/* Header */}
-      <div className="page-header" style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+      <div className="page-header" style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
         <button 
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="btn btn-secondary btn-sm compact-btn page-header-back-btn"
           onClick={() => navigate(-1)}
-          style={{ padding: '0.5rem' }}
+          style={{ padding: '0.5rem', flexShrink: 0 }}
           title="Go Back"
           aria-label="Go Back"
         >
@@ -380,6 +391,26 @@ const CreateRequest = () => {
                   onChange={handleChange}
                   required
                 />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="urgency">
+                Request Urgency Priority <span style={{ color: 'var(--color-critical)' }}>*</span>
+              </label>
+              <select
+                id="urgency"
+                name="urgency"
+                className="form-select"
+                value={formData.urgency}
+                onChange={handleChange}
+              >
+                <option value="CRITICAL">CRITICAL — Life-Saving / Immediate Emergency</option>
+                <option value="HIGH">HIGH — Urgent Relief Deployment</option>
+                <option value="STANDARD">STANDARD — Planned Replenishment</option>
+              </select>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                Auto-suggested from the selected flood zone severity. Donors can prioritize critical appeals first.
               </div>
             </div>
 

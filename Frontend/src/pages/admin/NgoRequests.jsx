@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { MdBusinessCenter, MdRefresh, MdLocationOn, MdSearch, MdAccessTime, MdClose } from 'react-icons/md';
+import { MdBusinessCenter, MdRefresh, MdLocationOn, MdSearch, MdAccessTime, MdClose, MdDownload } from 'react-icons/md';
 import { getNgoRequests } from '../../api/adminApi';
 import StatusBadge from '../../components/StatusBadge';
 import DataTable, { CopyableId, DateTimeCell } from '../../components/DataTable';
 import { formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
+import { resolveRequestUrgency } from '../../utils/urgencyUtils';
 
 const NgoRequests = () => {
   const [requests, setRequests] = useState([]);
@@ -54,6 +55,34 @@ const NgoRequests = () => {
     return matchesSearch;
   });
 
+  const exportToCSV = () => {
+    if (!filteredRequests.length) {
+      toast.error('No NGO requests available to export.');
+      return;
+    }
+    const headers = ['Request ID', 'Title', 'NGO', 'Resource Needed', 'Urgency', 'Received Qty', 'Needed Qty', 'Status', 'Created At', 'Location'];
+    const rows = filteredRequests.map((r) => [
+      `"${r.id || r._id || ''}"`,
+      `"${(r.title || '').replace(/"/g, '""')}"`,
+      `"${r.contactEmail || r.ngoId || ''}"`,
+      `"${(r.resourceNeeded || '').replace(/"/g, '""')}"`,
+      `"${resolveRequestUrgency(r).label}"`,
+      Number(r.quantityReceived) || 0,
+      Number(r.quantityNeeded) || 0,
+      `"${r.status || 'OPEN'}"`,
+      `"${formatRecordDateTime(r, ['createdAt', 'updatedAt', 'date'])}"`,
+      `"${formatLocation(r.location)}"`,
+    ]);
+    const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const a = document.createElement('a');
+    a.setAttribute('href', encodeURI(csv));
+    a.setAttribute('download', `Admin_NGO_Requests_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast.success('NGO requests CSV exported!');
+  };
+
   const columns = [
     {
       key: 'id',
@@ -67,14 +96,22 @@ const NgoRequests = () => {
       sortable: true,
       sortValue: (r) => r.title || '',
       minWidth: '210px',
-      render: (r) => (
-        <div className="dt-cell-stack">
-          <span className="dt-cell-primary">{r.title || 'Untitled Request'}</span>
-          <span className="dt-cell-secondary">
-            {r.contactEmail || r.ngoId || 'NGO Relief'}
-          </span>
-        </div>
-      ),
+      render: (r) => {
+        const urg = resolveRequestUrgency(r);
+        return (
+          <div className="dt-cell-stack">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span className="dt-cell-primary">{r.title || 'Untitled Request'}</span>
+              <span style={{ fontSize: '0.65rem', fontWeight: 800, color: urg.color, background: urg.bg, border: `1px solid ${urg.border}`, padding: '1px 6px', borderRadius: '9999px' }}>
+                {urg.label}
+              </span>
+            </div>
+            <span className="dt-cell-secondary">
+              {r.contactEmail || r.ngoId || 'NGO Relief'}
+            </span>
+          </div>
+        );
+      },
     },
     {
       key: 'resourceNeeded',
@@ -168,14 +205,25 @@ const NgoRequests = () => {
           </h1>
           <p className="page-subtitle">Track and manage emergency supply and assistance requests submitted by NGOs.</p>
         </div>
-        <button
-          className="btn btn-secondary btn-sm"
-          onClick={fetchNgoRequests}
-          disabled={loading}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-        >
-          <MdRefresh /> Refresh
-        </button>
+        <div className="my-reports-header-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn-export-csv"
+            onClick={exportToCSV}
+            disabled={filteredRequests.length === 0}
+          >
+            <MdDownload /> Export CSV
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={fetchNgoRequests}
+            disabled={loading}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+          >
+            <MdRefresh /> Refresh
+          </button>
+        </div>
       </div>
 
       {!loading && requests.length > 0 && (
@@ -243,6 +291,7 @@ const NgoRequests = () => {
             const received = Number(request.quantityReceived) || 0;
             const percentage = needed > 0 ? Math.min(Math.round((received / needed) * 100), 100) : 0;
             const requestId = request.id || request._id;
+            const urg = resolveRequestUrgency(request);
 
             return (
               <div key={requestId || idx} className="admin-ngo-req-card">
@@ -252,6 +301,9 @@ const NgoRequests = () => {
                 </div>
 
                 <div className="admin-card-meta">
+                  <span style={{ fontSize: '0.68rem', fontWeight: 800, color: urg.color, background: urg.bg, border: `1px solid ${urg.border}`, padding: '1px 7px', borderRadius: '9999px' }}>
+                    {urg.label}
+                  </span>
                   <span style={{ color: '#0369a1', fontWeight: 600 }}>
                     {request.resourceNeeded || 'Supplies'}
                   </span>

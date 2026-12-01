@@ -6,10 +6,11 @@ import toast from 'react-hot-toast';
 import {
   MdVolunteerActivism, MdInventory, MdClose, MdSearch, MdRefresh,
   MdAccessTime, MdLocalShipping, MdCheckCircle, MdFireTruck, MdOpenInNew,
-  MdLocationOn, MdEmail, MdPhone, MdInfo, MdWarning, MdMap
+  MdLocationOn, MdEmail, MdPhone, MdInfo, MdWarning, MdMap, MdBusinessCenter, MdSort
 } from 'react-icons/md';
 import { useLanguage } from '../../context/LanguageContext';
 import { formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../../utils/dateUtils';
+import { resolveRequestUrgency } from '../../utils/urgencyUtils';
 
 const PAGE_SIZE = 9;
 
@@ -43,6 +44,8 @@ const BrowseRequests = () => {
   const [loading, setLoading]       = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('ALL');
+  const [urgencyFilter, setUrgencyFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('URGENCY');
   const [page, setPage]             = useState(1);
   const [lastFetched, setLastFetched] = useState(null);
 
@@ -181,14 +184,6 @@ const BrowseRequests = () => {
     return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
   };
 
-  // Urgency helper based on % remaining
-  const getUrgency = (pct) => {
-    if (pct >= 80) return { label: 'CRITICAL', color: '#e11d48', bg: 'rgba(225,29,72,0.1)', border: 'rgba(225,29,72,0.25)' };
-    if (pct >= 50) return { label: 'HIGH',     color: '#ea580c', bg: 'rgba(234,88,12,0.1)', border: 'rgba(234,88,12,0.25)' };
-    if (pct >= 20) return { label: 'MODERATE', color: '#d97706', bg: 'rgba(217,119,6,0.1)', border: 'rgba(217,119,6,0.25)' };
-    return           { label: 'LOW',      color: '#059669', bg: 'rgba(5,150,105,0.1)', border: 'rgba(5,150,105,0.25)' };
-  };
-
   // Progress bar color
   const getProgressColor = (pct) => {
     if (pct >= 80) return 'linear-gradient(90deg, #e11d48, #be123c)';
@@ -197,7 +192,7 @@ const BrowseRequests = () => {
     return 'linear-gradient(90deg, #34d399, #059669)';
   };
 
-  // Filter & sort (with zone proximity calculation)
+  // Filter & sort (with zone proximity + urgency calculation)
   const filtered = requests
     .map(req => {
       let reqLat = null;
@@ -215,11 +210,14 @@ const BrowseRequests = () => {
         distanceKm = calculateDistanceKm(activeZoneFilter.latitude, activeZoneFilter.longitude, reqLat, reqLon);
       }
 
+      const resolvedUrgency = resolveRequestUrgency(req);
+
       return {
         ...req,
         resolvedLat: reqLat,
         resolvedLon: reqLon,
-        distanceKm
+        distanceKm,
+        resolvedUrgency,
       };
     })
     .filter(req => {
@@ -227,7 +225,8 @@ const BrowseRequests = () => {
       const match = (req.title || '').toLowerCase().includes(q)
         || (req.description || '').toLowerCase().includes(q)
         || (req.resourceNeeded || '').toLowerCase().includes(q)
-        || (req.deliveryAddress || '').toLowerCase().includes(q);
+        || (req.deliveryAddress || '').toLowerCase().includes(q)
+        || (req.contactEmail || req.ngoId || '').toLowerCase().includes(q);
 
       const needed   = req.quantityNeeded   || 0;
       const openUnits = getOpenUnits(req);
@@ -235,6 +234,7 @@ const BrowseRequests = () => {
 
       if (filterStatus === 'OPEN' && fulfilled) return false;
       if (filterStatus === 'FULFILLED' && !fulfilled) return false;
+      if (urgencyFilter !== 'ALL' && req.resolvedUrgency.label !== urgencyFilter) return false;
 
       // If activeZoneFilter is enabled, show requests within 50km or requests specifically around that coordinate
       if (activeZoneFilter && req.distanceKm !== null && req.distanceKm > 50) {
@@ -246,6 +246,13 @@ const BrowseRequests = () => {
     .sort((a, b) => {
       if (activeZoneFilter && a.distanceKm !== null && b.distanceKm !== null && a.distanceKm !== b.distanceKm) {
         return a.distanceKm - b.distanceKm;
+      }
+      if (sortBy === 'URGENCY') {
+        const rankDiff = (b.resolvedUrgency?.rank || 0) - (a.resolvedUrgency?.rank || 0);
+        if (rankDiff !== 0) return rankDiff;
+      } else if (sortBy === 'REMAINING') {
+        const remDiff = getOpenUnits(b) - getOpenUnits(a);
+        if (remDiff !== 0) return remDiff;
       }
       return getRecordTimestampMs(b, ['createdAt', 'updatedAt', 'date']) - getRecordTimestampMs(a, ['createdAt', 'updatedAt', 'date']);
     });
@@ -379,12 +386,12 @@ const BrowseRequests = () => {
       {/* ── Active Flood Zone Radar Filter Banner ── */}
       {activeZoneFilter && (
         <div style={{ background: 'rgba(2, 132, 199, 0.08)', border: '1.5px solid rgba(2, 132, 199, 0.3)', borderRadius: '12px', padding: '1rem 1.25rem', marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(2, 132, 199, 0.15)', color: 'var(--accent-ocean)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0, flex: '1 1 240px' }}>
+            <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(2, 132, 199, 0.15)', color: 'var(--accent-ocean)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem', flexShrink: 0 }}>
               <MdMap />
             </div>
-            <div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span>Viewing NGO Requests for Flood Sector ({activeZoneFilter.latitude.toFixed(3)}, {activeZoneFilter.longitude.toFixed(3)})</span>
                 <span style={{ fontSize: '0.72rem', background: '#ef4444', color: '#ffffff', padding: '2px 8px', borderRadius: '12px', fontWeight: 800 }}>
                   {activeZoneFilter.riskLevel || 'HAZARD'}
@@ -414,8 +421,8 @@ const BrowseRequests = () => {
             { label: 'Open',           value: requests.filter(r => getOpenUnits(r) > 0).length, icon: <MdFireTruck />, color: '#ea580c' },
             { label: 'Accepted / Full', value: requests.filter(r => getOpenUnits(r) === 0).length, icon: <MdCheckCircle />, color: '#059669' },
           ].map(s => (
-            <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.5rem 1rem' }}>
-              <span style={{ color: s.color, fontSize: '1.1rem' }}>{s.icon}</span>
+            <div key={s.label} style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', background: '#f8fafc', border: '1px solid var(--border-subtle)', borderRadius: '10px', padding: '0.5rem 1rem', flex: '1 1 130px' }}>
+              <span style={{ color: s.color, fontSize: '1.1rem', flexShrink: 0 }}>{s.icon}</span>
               <div>
                 <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1 }}>{s.value}</div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 600 }}>{s.label}</div>
@@ -427,13 +434,13 @@ const BrowseRequests = () => {
 
       {/* ── Filter Toolbar ── */}
       {!loading && requests.length > 0 && (
-        <div className="filter-toolbar">
+        <div className="filter-toolbar" style={{ flexWrap: 'wrap' }}>
           <div className="search-box-wrapper">
             <MdSearch className="search-icon-inside" />
             <input
               type="text"
               className="search-box-input"
-              placeholder="Search by item, title, or description…"
+              placeholder="Search by item, title, NGO, or address…"
               aria-label="Search NGO requests"
               value={searchTerm}
               onChange={e => { setSearchTerm(e.target.value); setPage(1); }}
@@ -452,8 +459,28 @@ const BrowseRequests = () => {
           <div className="filter-pills-container">
             <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Status:</span>
             {['ALL', 'OPEN', 'FULFILLED'].map(s => (
-              <button key={s} className={`filter-pill-btn ${filterStatus === s ? 'active' : ''}`} onClick={() => { setFilterStatus(s); setPage(1); }}>{s}</button>
+              <button key={s} type="button" className={`filter-pill-btn ${filterStatus === s ? 'active' : ''}`} onClick={() => { setFilterStatus(s); setPage(1); }}>{s}</button>
             ))}
+          </div>
+          <div className="filter-pills-container">
+            <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: 'var(--text-muted)' }}>Urgency:</span>
+            {['ALL', 'CRITICAL', 'HIGH', 'STANDARD'].map(u => (
+              <button key={u} type="button" className={`filter-pill-btn ${urgencyFilter === u ? 'active' : ''}`} onClick={() => { setUrgencyFilter(u); setPage(1); }}>{u}</button>
+            ))}
+          </div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+            <MdSort size={16} style={{ color: 'var(--text-muted)' }} />
+            <select
+              aria-label="Sort relief requests"
+              className="form-select"
+              value={sortBy}
+              onChange={e => { setSortBy(e.target.value); setPage(1); }}
+              style={{ width: 'auto', minWidth: '150px', padding: '0.35rem 0.65rem', fontSize: '0.8rem', fontWeight: 600 }}
+            >
+              <option value="URGENCY">Sort: Urgency Priority</option>
+              <option value="NEWEST">Sort: Newest First</option>
+              <option value="REMAINING">Sort: Most Units Needed</option>
+            </select>
           </div>
         </div>
       )}
@@ -482,7 +509,8 @@ const BrowseRequests = () => {
               const remaining = getOpenUnits(req);
               const pct       = needed > 0 ? Math.min(100, Math.round((received / needed) * 100)) : 0;
               const fullyAllocated = remaining === 0;
-              const urgency   = getUrgency(needed > 0 ? Math.round((remaining / needed) * 100) : 0);
+              const urgency   = req.resolvedUrgency || resolveRequestUrgency(req);
+              const ngoIdentifier = (req.ngoId || req.contactEmail || '').trim();
 
               return (
                 <div
@@ -498,7 +526,8 @@ const BrowseRequests = () => {
                     boxShadow: '0 2px 12px rgba(15,23,42,0.06)',
                     transition: 'all 0.2s ease',
                     position: 'relative',
-                    overflow: 'hidden'
+                    overflow: 'hidden',
+                    minWidth: 0,
                   }}
                   onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 8px 24px rgba(2,132,199,0.12)'; }}
                   onMouseLeave={e => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 12px rgba(15,23,42,0.06)'; }}
@@ -507,8 +536,8 @@ const BrowseRequests = () => {
                   <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '3px', background: fullyAllocated ? 'linear-gradient(90deg,#34d399,#059669)' : getProgressColor(pct) }} />
 
                   {/* Title row + urgency badge */}
-                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem', paddingTop: '0.25rem' }}>
-                    <h3 style={{ fontSize: '1.0rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.35, flex: 1 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.5rem', paddingTop: '0.25rem', flexWrap: 'wrap' }}>
+                    <h3 style={{ fontSize: '1.0rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.35, flex: '1 1 160px', minWidth: 0, overflowWrap: 'anywhere' }}>
                       {req.title || 'NGO Relief Request'}
                     </h3>
                     {fullyAllocated ? (
@@ -523,7 +552,7 @@ const BrowseRequests = () => {
                   </div>
 
                   {/* Description */}
-                  <p style={{ fontSize: '0.8375rem', color: 'var(--text-secondary)', lineHeight: 1.55, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  <p style={{ fontSize: '0.8375rem', color: 'var(--text-secondary)', lineHeight: 1.55, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>
                     {req.description || 'No description provided.'}
                   </p>
 
@@ -544,21 +573,38 @@ const BrowseRequests = () => {
                     {req.deliveryAddress && (
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '5px', fontSize: '0.78rem', color: '#475569', background: '#f8fafc', padding: '6px 10px', borderRadius: '6px', border: '1px solid var(--border-subtle)' }}>
                         <MdLocationOn style={{ color: '#0284c7', fontSize: '1rem', flexShrink: 0, marginTop: '1px' }} />
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                        <span style={{ overflowWrap: 'anywhere' }}>
                           <strong>Drop-off:</strong> {req.deliveryAddress}
                         </span>
                       </div>
                     )}
 
-                    {(req.contactEmail || req.ngoId) && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        <MdEmail style={{ color: 'var(--accent-ocean)' }} />
-                        <span>{req.contactEmail || req.ngoId}</span>
+                    {ngoIdentifier && (
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', color: 'var(--text-muted)', minWidth: 0, overflowWrap: 'anywhere' }}>
+                          <MdEmail style={{ color: 'var(--accent-ocean)', flexShrink: 0 }} />
+                          <span style={{ overflowWrap: 'anywhere' }}>{req.contactEmail || req.ngoId}</span>
+                        </div>
+                        <button
+                          type="button"
+                          className="dt-action-btn compact-btn"
+                          style={{
+                            padding: '3px 9px',
+                            fontSize: '0.72rem',
+                            borderColor: '#bbf7d0',
+                            backgroundColor: '#f0fdf4',
+                            color: '#15803d',
+                          }}
+                          onClick={() => navigate(`/donor/ngo-profile?ngo=${encodeURIComponent(ngoIdentifier)}`)}
+                        >
+                          <MdBusinessCenter size={13} style={{ flexShrink: 0 }} />
+                          <span>View NGO Profile</span>
+                        </button>
                       </div>
                     )}
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      <MdAccessTime style={{ color: 'var(--accent-ocean)' }} />
+                      <MdAccessTime style={{ color: 'var(--accent-ocean)', flexShrink: 0 }} />
                       <span>Requested: {formatRecordDateTime(req, ['createdAt', 'updatedAt', 'date'])}</span>
                     </div>
                   </div>
@@ -584,6 +630,7 @@ const BrowseRequests = () => {
                   {/* Donate button */}
                   <div className="browse-card-footer" style={{ marginTop: 'auto', display: 'flex' }}>
                     <button
+                      type="button"
                       className={fullyAllocated ? 'btn btn-secondary btn-block' : 'btn btn-primary btn-block'}
                       onClick={() => !fullyAllocated && handleOpenModal(req)}
                       disabled={fullyAllocated}
@@ -649,12 +696,40 @@ const BrowseRequests = () => {
               <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '3px' }}>
                 <MdLocationOn style={{ color: '#15803d' }} /> Drop-off / Delivery Address:
               </div>
-              <div style={{ fontSize: '0.85rem', color: '#14532d', fontWeight: 600, lineHeight: 1.4 }}>
+              <div style={{ fontSize: '0.85rem', color: '#14532d', fontWeight: 600, lineHeight: 1.4, overflowWrap: 'anywhere' }}>
                 {selectedRequest.deliveryAddress || 'Designated Regional Relief Hub'}
               </div>
               {(selectedRequest.contactEmail || selectedRequest.ngoId) && (
-                <div style={{ fontSize: '0.75rem', color: '#166534', marginTop: '6px' }}>
-                  <strong>NGO Email:</strong> {selectedRequest.contactEmail || selectedRequest.ngoId}
+                <div style={{ fontSize: '0.75rem', color: '#166534', marginTop: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <span style={{ overflowWrap: 'anywhere' }}>
+                    <strong>NGO Email:</strong> {selectedRequest.contactEmail || selectedRequest.ngoId}
+                  </span>
+                  <button
+                    type="button"
+                    className="dt-action-btn compact-btn"
+                    style={{
+                      padding: '2px 8px',
+                      fontSize: '0.7rem',
+                      borderColor: '#86efac',
+                      backgroundColor: '#ffffff',
+                      color: '#15803d',
+                    }}
+                    onClick={() => {
+                      const targetNgo = selectedRequest.ngoId || selectedRequest.contactEmail;
+                      handleCloseModal();
+                      navigate(`/donor/ngo-profile?ngo=${encodeURIComponent(targetNgo)}`);
+                    }}
+                  >
+                    <MdBusinessCenter size={12} /> View NGO Profile
+                  </button>
+                </div>
+              )}
+              {selectedRequest.contactPhone && (
+                <div style={{ fontSize: '0.75rem', color: '#166534', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <MdPhone size={13} /> <strong>NGO Mobile:</strong>{' '}
+                  <a href={`tel:${selectedRequest.contactPhone}`} style={{ color: '#15803d', fontWeight: 700, textDecoration: 'underline', minHeight: 'unset' }}>
+                    {selectedRequest.contactPhone}
+                  </a>
                 </div>
               )}
               <div style={{ fontSize: '0.75rem', color: '#166534', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -698,7 +773,7 @@ const BrowseRequests = () => {
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem' }}>
+              <div className="modal-actions" style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem' }}>
                 <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={handleCloseModal} disabled={submitting}>
                   Cancel
                 </button>

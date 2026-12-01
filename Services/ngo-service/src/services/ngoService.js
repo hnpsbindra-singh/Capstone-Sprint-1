@@ -56,6 +56,7 @@ class NgoService {
       latitude,
       longitude,
       deliveryAddress,
+      urgency,
     },
     ngoId,
     ngoPhoneFallback = ''
@@ -76,6 +77,7 @@ class NgoService {
       console.warn('[NGO Service] Warning: Failed to query victim service heatmap:', fetchErr.message);
     }
 
+    let matchedZone = null;
     if (Array.isArray(activeFloodZones) && activeFloodZones.length > 0) {
       const MAX_DISTANCE_KM = 30;
       const calculateDistance = (lat1, lon1, lat2, lon2) => {
@@ -89,7 +91,7 @@ class NgoService {
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       };
 
-      const matchedZone = activeFloodZones.find((zone) => {
+      matchedZone = activeFloodZones.find((zone) => {
         const d = calculateDistance(reqLat, reqLon, zone.latitude, zone.longitude);
         return d <= MAX_DISTANCE_KM && Number(zone.averageSeverity || zone.severityScore || 0) > 2;
       });
@@ -100,6 +102,17 @@ class NgoService {
         throw err;
       }
     }
+
+    const validUrgencies = new Set(['CRITICAL', 'HIGH', 'STANDARD']);
+    const normalizedUrgency = String(urgency || '').toUpperCase().trim();
+    const zoneSeverity = Number(matchedZone?.averageSeverity || matchedZone?.severityScore || 0);
+    const resolvedUrgency = validUrgencies.has(normalizedUrgency)
+      ? normalizedUrgency
+      : zoneSeverity >= 8
+        ? 'CRITICAL'
+        : zoneSeverity >= 5
+          ? 'HIGH'
+          : 'STANDARD';
 
     // Always resolve & enforce the NGO's registered email and verified mobile number
     let registeredEmail = String(ngoId || '').toLowerCase().trim();
@@ -136,6 +149,7 @@ class NgoService {
       deliveryAddress: deliveryAddress?.trim() || 'Central NGO Regional Camp',
       contactEmail: registeredEmail,
       contactPhone: registeredPhone,
+      urgency: resolvedUrgency,
       status: 'OPEN',
       location: {
         type: 'Point',

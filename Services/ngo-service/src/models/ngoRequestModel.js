@@ -54,6 +54,11 @@ const ngoRequestSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    urgency: {
+      type: String,
+      enum: ['CRITICAL', 'HIGH', 'STANDARD'],
+      default: 'HIGH',
+    },
     status: {
       type: String,
       enum: ['OPEN', 'COMPLETED'],

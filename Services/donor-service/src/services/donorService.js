@@ -833,6 +833,83 @@ class DonorService {
     await this.expireStaleDonations().catch(() => {});
     return Donation.find().sort({ donatedAt: -1, _id: -1 });
   }
+
+  /**
+   * Get vetted NGO partner profile & fulfillment summary for Donors
+   */
+  async getNgoProfile(ngoId) {
+    const cleanNgoId = String(ngoId || '').toLowerCase().trim();
+    if (!cleanNgoId) {
+      const err = new Error('ngoId is required');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const [allRequestsResult, authUser] = await Promise.all([
+      ngoClient.getAllRequests().catch(() => []),
+      authClient.getUserByUsername(cleanNgoId).catch(() => null),
+    ]);
+
+    const allRequests = Array.isArray(allRequestsResult) ? allRequestsResult : [];
+    const matchingRequests = allRequests
+      .filter((r) => {
+        const rid = String(r.ngoId || '').toLowerCase().trim();
+        const remail = String(r.contactEmail || '').toLowerCase().trim();
+        return rid === cleanNgoId || remail === cleanNgoId;
+      })
+      .map((r) => ({
+        _id: r._id || r.id,
+        id: r.id || r._id,
+        title: r.title || 'Relief Request',
+        description: r.description || '',
+        resourceNeeded: r.resourceNeeded || 'Relief Supplies',
+        quantityNeeded: Number(r.quantityNeeded) || 0,
+        quantityPledged: Number(r.quantityPledged) || 0,
+        quantityCommitted: Number(r.quantityCommitted) || 0,
+        quantityReceived: Number(r.quantityReceived) || 0,
+        urgency: (r.urgency || 'HIGH').toUpperCase(),
+        status: (r.status || 'OPEN').toUpperCase(),
+        deliveryAddress: r.deliveryAddress || '',
+        location: r.location || null,
+        createdAt: r.createdAt || null,
+      }));
+
+    if (!authUser && matchingRequests.length === 0) {
+      const err = new Error('NGO Partner profile not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const rawOriginalMatch = allRequests.find((r) => {
+      const rid = String(r.ngoId || '').toLowerCase().trim();
+      const remail = String(r.contactEmail || '').toLowerCase().trim();
+      return rid === cleanNgoId || remail === cleanNgoId;
+    });
+
+    const totalUnitsNeeded = matchingRequests.reduce((sum, r) => sum + r.quantityNeeded, 0);
+    const totalUnitsReceived = matchingRequests.reduce((sum, r) => sum + r.quantityReceived, 0);
+
+    return {
+      profile: {
+        name: authUser?.name || rawOriginalMatch?.ngoId || cleanNgoId,
+        email: authUser?.username || rawOriginalMatch?.contactEmail || cleanNgoId,
+        mobileNumber: String(authUser?.mobileNumber || rawOriginalMatch?.contactPhone || '').trim(),
+        role: 'NGO',
+        isVerified: authUser ? Boolean(authUser.Isverified) : true,
+        isBlocked: authUser ? Boolean(authUser.isBlocked || authUser.isBlockedFromReporting) : false,
+        isApproved: authUser?.isApproved !== false,
+        memberSince: authUser?.memberSince || null,
+      },
+      ngoRequestSummary: {
+        totalRequests: matchingRequests.length,
+        openRequests: matchingRequests.filter((r) => r.status === 'OPEN').length,
+        completedRequests: matchingRequests.filter((r) => r.status === 'COMPLETED').length,
+        totalUnitsNeeded,
+        totalUnitsReceived,
+      },
+      ngoRequests: matchingRequests,
+    };
+  }
 }
 
 module.exports = new DonorService();

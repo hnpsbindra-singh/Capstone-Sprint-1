@@ -5,6 +5,7 @@ import { getHeatmap, getMyRequests, getAvailableDonations } from '../../api/ngoA
 import HeatmapView from '../../components/HeatmapView';
 import StatsCard from '../../components/StatsCard';
 import StatusBadge from '../../components/StatusBadge';
+import NgoAnalytics from '../../components/NgoAnalytics';
 import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
 import toast from 'react-hot-toast';
 import { 
@@ -140,6 +141,9 @@ const NgoDashboard = () => {
           to="/ngo/manage-donations"
         />
       </div>
+
+      {/* Analytics Section */}
+      <NgoAnalytics requests={myRequests} donations={availableDonations} />
 
       {/* Latest Requests Overview */}
       <div style={{ marginBottom: '2rem' }}>

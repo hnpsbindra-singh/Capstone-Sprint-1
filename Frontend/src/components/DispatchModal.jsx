@@ -260,7 +260,7 @@ const DispatchModal = ({ donation, onClose, onSuccess }) => {
             Your 6-digit PIN <strong>({donation.verificationCode || 'Assigned Code'})</strong> will be requested by the NGO when supplies arrive to verify physical receipt.
           </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+          <div className="modal-actions" style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
             <button
               type="button"
               className="btn btn-secondary"

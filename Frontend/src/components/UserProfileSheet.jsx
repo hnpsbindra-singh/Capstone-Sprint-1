@@ -30,6 +30,7 @@ import {
 import StatusBadge from './StatusBadge';
 import DataTable, { CopyableId, DateTimeCell } from './DataTable';
 import { formatDateTime, formatRecordDateTime, getRecordTimestampMs, sortByNewest } from '../utils/dateUtils';
+import { resolveRequestUrgency } from '../utils/urgencyUtils';
 
 const ROLE_THEMES = {
   VICTIM: { label: 'USER / VICTIM', color: '#dc2626', bg: 'rgba(220, 38, 38, 0.12)', border: 'rgba(220, 38, 38, 0.3)', icon: MdPeople },
@@ -199,9 +200,15 @@ const UserProfileSheet = ({
 
   const showDonationSection =
     mode === 'ngo' ||
-    roleKey === 'DONOR' ||
-    roleKey === 'VICTIM' ||
-    donations.length > 0;
+    (mode === 'admin' && (roleKey === 'DONOR' || roleKey === 'VICTIM' || donations.length > 0));
+  const showNgoSection =
+    mode === 'donor' ||
+    (mode === 'admin' && (roleKey === 'NGO' || ngoRequests.length > 0));
+
+  const fulfillmentRate =
+    ngoRequestSummary.totalUnitsNeeded > 0
+      ? Math.min(100, Math.round((ngoRequestSummary.totalUnitsReceived / ngoRequestSummary.totalUnitsNeeded) * 100))
+      : null;
 
   return (
     <div className="page-container animate-fade-in-up">
@@ -210,29 +217,31 @@ const UserProfileSheet = ({
         className="page-header"
         style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.875rem', minWidth: 0, flex: '1 1 280px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.875rem', minWidth: 0, flex: '1 1 280px', flexWrap: 'wrap' }}>
           <button
             type="button"
-            className="btn btn-secondary btn-sm compact-btn"
+            className="btn btn-secondary btn-sm compact-btn page-header-back-btn"
             onClick={onBack}
             style={{ padding: '0.5rem 0.75rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0, marginTop: '2px' }}
           >
             <MdArrowBack size={16} />
             <span>{backLabel}</span>
           </button>
-          <div style={{ minWidth: 0 }}>
+          <div style={{ minWidth: 0, flex: '1 1 200px' }}>
             <h1 className="page-title" style={{ marginBottom: '0.2rem' }}>
-              {mode === 'ngo' ? 'Donor Profile Sheet' : 'Account Profile Sheet'}
+              {mode === 'ngo' ? 'Donor Profile Sheet' : mode === 'donor' ? 'NGO Partner Profile Sheet' : 'Account Profile Sheet'}
             </h1>
             <p className="page-subtitle" style={{ margin: 0 }}>
               {mode === 'ngo'
                 ? 'Verified donor contact channels, acceptance track record, and past donation history.'
-                : 'Complete account details, contact channels, trust metrics, and platform activity history.'}
+                : mode === 'donor'
+                  ? 'Verified NGO credentials, official contact channels, and relief fulfillment track record.'
+                  : 'Complete account details, contact channels, trust metrics, and platform activity history.'}
             </p>
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.625rem', flexWrap: 'wrap' }}>
+        <div className="page-header-actions" style={{ display: 'flex', gap: '0.625rem', flexWrap: 'wrap' }}>
           {showDonationSection && filteredDonations.length > 0 && (
             <button type="button" className="btn-export-csv" onClick={exportDonationsCSV}>
               <MdDownload /> Export CSV
@@ -478,13 +487,36 @@ const UserProfileSheet = ({
                   </div>
                 </div>
               )}
+
+              {mode === 'donor' && fulfillmentRate !== null && (
+                <div
+                  style={{
+                    padding: '0.625rem 1rem',
+                    borderRadius: '10px',
+                    background: '#f0fdf4',
+                    border: '1px solid #bbf7d0',
+                    textAlign: 'left',
+                    flexShrink: 0,
+                  }}
+                >
+                  <div style={{ fontSize: '0.6875rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#475569' }}>
+                    Delivery Fulfillment
+                  </div>
+                  <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#16a34a', fontVariantNumeric: 'tabular-nums' }}>
+                    {fulfillmentRate}%
+                  </div>
+                  <div style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                    {ngoRequestSummary.totalUnitsReceived} / {ngoRequestSummary.totalUnitsNeeded} units received
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Contact & Account Metadata Strip */}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))',
                 gap: '0.875rem',
                 paddingTop: '1rem',
                 borderTop: '1px solid var(--border-subtle)',
@@ -565,7 +597,7 @@ const UserProfileSheet = ({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
                   gap: '0.875rem',
                   marginBottom: '1.5rem',
                 }}
@@ -832,9 +864,65 @@ const UserProfileSheet = ({
             </>
           )}
 
-          {/* Admin-Only NGO Requests Section */}
-          {mode === 'admin' && (roleKey === 'NGO' || ngoRequests.length > 0) && (
-            <div style={{ marginTop: '2rem' }}>
+          {/* NGO Requests Section (Donor Partner View & Admin Account Sheet) */}
+          {showNgoSection && (
+            <div style={{ marginTop: mode === 'donor' ? '0' : '2rem' }}>
+              {mode === 'donor' && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
+                    gap: '0.875rem',
+                    marginBottom: '1.5rem',
+                  }}
+                >
+                  <div className="glass-card" style={{ padding: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
+                    <div style={{ padding: '10px', borderRadius: '11px', background: 'rgba(22, 163, 74, 0.12)', color: '#16a34a', flexShrink: 0 }}>
+                      <MdAssignment size={24} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Total Requests</div>
+                      <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                        {ngoRequestSummary.totalRequests}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        {ngoRequestSummary.openRequests} active · {ngoRequestSummary.completedRequests} completed
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="glass-card" style={{ padding: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
+                    <div style={{ padding: '10px', borderRadius: '11px', background: 'rgba(2, 132, 199, 0.12)', color: '#0284c7', flexShrink: 0 }}>
+                      <MdCheckCircle size={24} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Supplies Received</div>
+                      <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#059669', fontVariantNumeric: 'tabular-nums' }}>
+                        {ngoRequestSummary.totalUnitsReceived}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        of {ngoRequestSummary.totalUnitsNeeded} units requested
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="glass-card" style={{ padding: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.875rem' }}>
+                    <div style={{ padding: '10px', borderRadius: '11px', background: 'rgba(217, 119, 6, 0.12)', color: '#d97706', flexShrink: 0 }}>
+                      <MdHomeWork size={24} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 700 }}>Open Appeals</div>
+                      <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#d97706', fontVariantNumeric: 'tabular-nums' }}>
+                        {ngoRequestSummary.openRequests}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        Currently accepting aid
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div style={{ marginBottom: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <MdAssignment style={{ color: '#16a34a' }} /> NGO Relief Requests ({ngoRequestSummary.totalRequests})
@@ -852,12 +940,30 @@ const UserProfileSheet = ({
                     sortable: true,
                     sortValue: (r) => r.title || '',
                     minWidth: '210px',
-                    render: (r) => (
-                      <div className="dt-cell-stack">
-                        <span className="dt-cell-primary">{r.title || 'Untitled Request'}</span>
-                        <span className="dt-cell-secondary">{r.resourceNeeded || 'Relief Supplies'}</span>
-                      </div>
-                    ),
+                    render: (r) => {
+                      const urg = resolveRequestUrgency(r);
+                      return (
+                        <div className="dt-cell-stack">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <span className="dt-cell-primary">{r.title || 'Untitled Request'}</span>
+                            <span
+                              style={{
+                                fontSize: '0.65rem',
+                                fontWeight: 800,
+                                color: urg.color,
+                                background: urg.bg,
+                                border: `1px solid ${urg.border}`,
+                                padding: '1px 6px',
+                                borderRadius: '9999px',
+                              }}
+                            >
+                              {urg.label}
+                            </span>
+                          </div>
+                          <span className="dt-cell-secondary">{r.resourceNeeded || 'Relief Supplies'}</span>
+                        </div>
+                      );
+                    },
                   },
                   {
                     key: 'progress',
@@ -896,19 +1002,27 @@ const UserProfileSheet = ({
                     <p className="empty-state-text">This NGO has not created any relief requests yet.</p>
                   </div>
                 }
-                renderMobileCard={(r, idx) => (
-                  <div key={r._id || r.id || idx} className="admin-donation-card">
-                    <div className="admin-card-header">
-                      <div className="admin-card-title">{r.title || 'Untitled Request'}</div>
-                      <StatusBadge status={r.status || 'OPEN'} />
+                renderMobileCard={(r, idx) => {
+                  const urg = resolveRequestUrgency(r);
+                  return (
+                    <div key={r._id || r.id || idx} className="admin-donation-card">
+                      <div className="admin-card-header">
+                        <div className="admin-card-title">{r.title || 'Untitled Request'}</div>
+                        <StatusBadge status={r.status || 'OPEN'} />
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{r.resourceNeeded}</span>
+                        <span style={{ fontSize: '0.68rem', fontWeight: 800, color: urg.color, background: urg.bg, border: `1px solid ${urg.border}`, padding: '1px 7px', borderRadius: '9999px' }}>
+                          {urg.label}
+                        </span>
+                      </div>
+                      <div className="admin-card-meta">
+                        <span>Received: <strong>{Number(r.quantityReceived) || 0} / {Number(r.quantityNeeded) || 0}</strong></span>
+                        <span>{formatRecordDateTime(r, ['createdAt', 'date'])}</span>
+                      </div>
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{r.resourceNeeded}</div>
-                    <div className="admin-card-meta">
-                      <span>Received: <strong>{Number(r.quantityReceived) || 0} / {Number(r.quantityNeeded) || 0}</strong></span>
-                      <span>{formatRecordDateTime(r, ['createdAt', 'date'])}</span>
-                    </div>
-                  </div>
-                )}
+                  );
+                }}
               />
             </div>
           )}

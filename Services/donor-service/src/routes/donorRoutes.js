@@ -11,6 +11,7 @@ router.put('/donations/:id/dispatch', authMiddleware, (req, res, next) => donorC
 router.put('/donations/:id/cancel', authMiddleware, (req, res, next) => donorController.cancel(req, res, next));
 router.post('/donations/:id/resend-email', authMiddleware, (req, res, next) => donorController.resendEmail(req, res, next));
 router.get('/my-donations', authMiddleware, (req, res, next) => donorController.getMyDonations(req, res, next));
+router.get('/ngo-profile', authMiddleware, (req, res, next) => donorController.getNgoProfile(req, res, next));
 router.get('/heatmap', authMiddleware, (req, res, next) => donorController.getHeatmap(req, res, next));
 
 // Authenticated Notifications endpoints (shared across User / NGO / Admin)

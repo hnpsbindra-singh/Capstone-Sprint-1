@@ -3947,7 +3947,7 @@ input, textarea, select {
 /* Improve tap target sizes on mobile (WCAG 2.5.5) while safeguarding compact controls */
 @media (pointer: coarse) {
   .btn, .rp-btn, .action-btn, .mobile-nav-link,
-  button:not(.app-lang-btn):not(.compact-btn):not(.tag-btn):not(.btn-icon-xs):not(.auth-eye-btn):not(.dt-id-chip):not(.dt-page-btn):not(.dt-density-btn):not(.hud-map-btn):not(.heatmap-filter-chip):not(.pin-copy-btn):not(.modal-close-btn):not(.search-clear-btn):not(.drawer-close-btn):not(.heatmap-copy-btn):not(.legend-toggle-btn):not(.filter-pill-btn),
+  button:not(.app-lang-btn):not(.compact-btn):not(.tag-btn):not(.btn-icon-xs):not(.auth-eye-btn):not(.dt-id-chip):not(.dt-page-btn):not(.dt-density-btn):not(.hud-map-btn):not(.heatmap-filter-chip):not(.pin-copy-btn):not(.modal-close-btn):not(.search-clear-btn):not(.drawer-close-btn):not(.heatmap-copy-btn):not(.legend-toggle-btn):not(.filter-pill-btn):not(.dt-action-btn):not(.demo-creds-close):not(.demo-cred-copy):not(.page-btn):not(.rp-frame-tab-btn):not(.app-logout-btn),
   a.btn, a.rp-btn,
   input[type="checkbox"], input[type="radio"] {
     min-height: 44px;
@@ -4280,6 +4280,9 @@ input, textarea, select {
   input[type="password"],
   input[type="number"],
   input[type="search"],
+  input[type="tel"],
+  input[type="url"],
+  input[type="datetime-local"],
   select,
   textarea,
   .form-input,
@@ -7431,7 +7434,91 @@ body:has(.fab-button) .scroll-to-top-btn,
   }
 }
 
+/* ==========================================================================
+   GLOBAL MOBILE-FIRST POLISH ACROSS ALL PORTALS & MODALS
+   ========================================================================== */
 
+html,
+body,
+#root,
+.dashboard-main {
+  max-width: 100%;
+  overflow-x: clip;
+}
 
+@media (max-width: 640px) {
+  .modal-actions {
+    flex-direction: column-reverse !important;
+    gap: 0.5rem !important;
+    width: 100%;
+  }
 
+  .modal-actions .btn,
+  .modal-actions button {
+    width: 100% !important;
+    flex: none !important;
+    justify-content: center !important;
+  }
+
+  .page-header-back-btn {
+    width: auto !important;
+    align-self: flex-start !important;
+    flex: 0 0 auto !important;
+  }
+
+  .page-header-actions {
+    width: 100%;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.5rem !important;
+  }
+
+  .page-header-actions .btn,
+  .page-header-actions .btn-export-csv {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  .report-action-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+  }
+
+  .report-bottom-nav .btn {
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+  }
+
+  .score-display-row {
+    flex-wrap: wrap !important;
+    gap: 1rem !important;
+    justify-content: center !important;
+    text-align: center;
+  }
+
+  .filter-toolbar select.form-select {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .delivery-modal-inner,
+  .donate-modal-inner,
+  .modal-content {
+    max-height: 92dvh !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .process-step-card {
+    flex-direction: column !important;
+    gap: 0.75rem !important;
+  }
+
+  .pin-digit-tile {
+    width: 28px;
+    height: 36px;
+    font-size: 1rem;
+  }
+}
 

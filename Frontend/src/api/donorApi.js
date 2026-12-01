@@ -20,6 +20,13 @@ export const getMyDonations = async () => {
   return response.data;
 };
 
+export const getNgoProfile = async (ngoId) => {
+  const response = await API.get('/api/donor/ngo-profile', {
+    params: { ngoId },
+  });
+  return response.data;
+};
+
 export const dispatchDonation = async (id, dispatchData) => {
   const response = await API.put(`/api/donor/donations/${id}/dispatch`, dispatchData);
   return response.data;

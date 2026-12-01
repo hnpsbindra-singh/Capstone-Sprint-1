@@ -81,6 +81,16 @@ class DonorController {
     }
   }
 
+  async getNgoProfile(req, res, next) {
+    try {
+      const ngoId = req.query.ngoId || req.params.ngoId;
+      const profile = await donorService.getNgoProfile(ngoId);
+      res.json(profile);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   // ─── Notifications Endpoints ──────────────────────────────────────────────
 
   async getNotifications(req, res, next) {

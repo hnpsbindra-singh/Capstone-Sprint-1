@@ -4,8 +4,9 @@ import { useAuth } from '../../context/AuthContext';
 import { getMyRequests, increaseRequestRequirement } from '../../api/ngoApi';
 import StatusBadge from '../../components/StatusBadge';
 import { formatRecordDateTime, sortByNewest } from '../../utils/dateUtils';
+import { resolveRequestUrgency } from '../../utils/urgencyUtils';
 import toast from 'react-hot-toast';
-import { MdInventory, MdAddCircle, MdRefresh, MdLocationOn, MdEmail, MdAccessTime, MdSearch, MdClose, MdTrendingUp, MdInfo } from 'react-icons/md';
+import { MdInventory, MdAddCircle, MdRefresh, MdLocationOn, MdEmail, MdAccessTime, MdSearch, MdClose, MdTrendingUp, MdInfo, MdDownload } from 'react-icons/md';
 
 const MyRequests = () => {
   const navigate = useNavigate();
@@ -112,6 +113,38 @@ const MyRequests = () => {
     return matchesSearch;
   });
 
+  const exportToCSV = () => {
+    if (!filteredRequests.length) {
+      toast.error('No resource requests available to export.');
+      return;
+    }
+    const headers = ['Request ID', 'Title', 'Resource Needed', 'Urgency', 'Needed Qty', 'Received Qty', 'Committed Qty', 'Pending Review Qty', 'Status', 'Drop-off Address', 'Created At'];
+    const rows = filteredRequests.map((r) => {
+      const urg = resolveRequestUrgency(r).label;
+      return [
+        `"${r.id || r._id || ''}"`,
+        `"${(r.title || '').replace(/"/g, '""')}"`,
+        `"${(r.resourceNeeded || '').replace(/"/g, '""')}"`,
+        `"${urg}"`,
+        Number(r.quantityNeeded) || 0,
+        Number(r.quantityReceived) || 0,
+        Number(r.quantityCommitted) || 0,
+        Number(r.quantityPledged) || 0,
+        `"${r.status || 'OPEN'}"`,
+        `"${(r.deliveryAddress || '').replace(/"/g, '""')}"`,
+        `"${formatRecordDateTime(r, ['createdAt', 'updatedAt', 'date'])}"`,
+      ];
+    });
+    const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const a = document.createElement('a');
+    a.setAttribute('href', encodeURI(csv));
+    a.setAttribute('download', `NGO_My_Requests_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast.success('Requests CSV exported successfully!');
+  };
+
   if (loading) {
     return (
       <div className="page-container">
@@ -141,7 +174,15 @@ const MyRequests = () => {
             </div>
           )}
         </div>
-        <div className="ngo-manage-header-actions" style={{ display: 'flex', gap: '0.75rem' }}>
+        <div className="ngo-manage-header-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn-export-csv"
+            onClick={exportToCSV}
+            disabled={filteredRequests.length === 0}
+          >
+            <MdDownload /> Export CSV
+          </button>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -245,16 +286,22 @@ const MyRequests = () => {
             const received = req.quantityReceived || 0;
             const percentage = Math.min(100, Math.round((received / needed) * 100));
             const isFulfilled = received >= needed || (req.status || '').toUpperCase() === 'COMPLETED';
+            const urgency = resolveRequestUrgency(req);
 
             return (
               <div key={req.id || req._id} className="glass-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                 <div>
-                  {/* Top Bar: Title & Status */}
+                  {/* Top Bar: Title, Urgency & Status */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3, wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                    <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3, wordBreak: 'break-word', overflowWrap: 'anywhere', flex: '1 1 180px' }}>
                       {req.title}
                     </h3>
-                    <StatusBadge status={req.status} />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: '0.68rem', fontWeight: 800, color: urgency.color, background: urgency.bg, border: `1px solid ${urgency.border}`, padding: '2px 8px', borderRadius: '9999px' }}>
+                        {urgency.label}
+                      </span>
+                      <StatusBadge status={req.status} />
+                    </div>
                   </div>
 
                   {/* Description */}
@@ -507,7 +554,7 @@ const MyRequests = () => {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
+                <div className="modal-actions" style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
                   <button
                     type="button"
                     className="btn btn-secondary"
