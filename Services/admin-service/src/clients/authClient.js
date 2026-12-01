@@ -36,6 +36,16 @@ class AuthClient {
     return res.data;
   }
 
+  async getUserById(id) {
+    const res = await this.client.get(`/api/auth/internal/user-by-id/${encodeURIComponent(id)}`);
+    return res.data;
+  }
+
+  async getUserByUsername(username) {
+    const res = await this.client.get(`/api/auth/internal/user/${encodeURIComponent(username)}`);
+    return res.data;
+  }
+
   async setUserBlockStatus(userId, isBlocked) {
     const res = await this.client.put(`/api/auth/internal/user/${userId}/block`, {
       isBlocked,

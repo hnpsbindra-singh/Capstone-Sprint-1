@@ -30,6 +30,13 @@ class DonorClient {
     const res = await this.client.post('/api/donor/internal/notifications', payload);
     return res.data;
   }
+
+  async getDonorHistory(donorId) {
+    const res = await this.client.get('/api/donor/internal/donor-history', {
+      params: { donorId },
+    });
+    return res.data;
+  }
 }
 
 module.exports = new DonorClient();

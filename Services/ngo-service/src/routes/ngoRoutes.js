@@ -10,6 +10,7 @@ router.post('/request', ...ngoOnly, (req, res, next) => ngoController.createRequ
 router.put('/requests/:id/requirement', ...ngoOnly, (req, res, next) => ngoController.increaseRequirement(req, res, next));
 router.get('/my-requests', ...ngoOnly, (req, res, next) => ngoController.getMyRequests(req, res, next));
 router.get('/available-donations', ...ngoOnly, (req, res, next) => ngoController.getAvailableDonations(req, res, next));
+router.get('/donor-profile', ...ngoOnly, (req, res, next) => ngoController.getDonorProfile(req, res, next));
 router.post('/accept/:id', ...ngoOnly, (req, res, next) => ngoController.acceptDonation(req, res, next));
 router.post('/donations/:id/reject', ...ngoOnly, (req, res, next) => ngoController.rejectDonation(req, res, next));
 router.post('/delivered/:id', ...ngoOnly, (req, res, next) => ngoController.markDelivered(req, res, next));

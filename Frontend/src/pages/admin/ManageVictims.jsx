@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   MdPeople,
@@ -35,6 +36,7 @@ const ROLE_BADGES = {
 };
 
 const ManageVictims = () => {
+  const navigate = useNavigate();
   const { user: currentAuthUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -688,12 +690,24 @@ const ManageVictims = () => {
               key: 'actions',
               label: 'Actions',
               align: 'right',
-              width: '210px',
+              width: '275px',
               render: (targetUser) => {
                 const blocked = isUserBlocked(targetUser);
                 const isCurrentUser = isSelf(targetUser);
                 return (
-                  <div className="dt-action-group">
+                  <div className="dt-action-group" style={{ flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                    <button
+                      type="button"
+                      className="dt-action-btn"
+                      title={`View account sheet for ${targetUser.name || targetUser.username}`}
+                      onClick={() => {
+                        const uid = targetUser._id || targetUser.id || '';
+                        const uname = targetUser.username || '';
+                        navigate(`/admin/account-profile?userId=${encodeURIComponent(uid)}&username=${encodeURIComponent(uname)}`);
+                      }}
+                    >
+                      <MdVisibility size={14} style={{ color: '#0284c7' }} /> View
+                    </button>
                     {targetUser.role === 'NGO' && (
                       targetUser.isApproved === false ? (
                         <button
@@ -824,6 +838,18 @@ const ManageVictims = () => {
                 </div>
 
                 <div className="admin-card-footer" style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className="dt-action-btn"
+                    style={{ width: '100%', justifyContent: 'center', padding: '8px 12px', borderColor: '#bae6fd', backgroundColor: '#f0f9ff', color: '#0369a1' }}
+                    onClick={() => {
+                      const uid = targetUser._id || targetUser.id || '';
+                      const uname = targetUser.username || '';
+                      navigate(`/admin/account-profile?userId=${encodeURIComponent(uid)}&username=${encodeURIComponent(uname)}`);
+                    }}
+                  >
+                    <MdVisibility size={16} /> View Account Sheet
+                  </button>
                   {targetUser.role === 'NGO' && (
                     targetUser.isApproved === false ? (
                       <button type="button" className="dt-action-btn dt-action-success" style={{ width: '100%', justifyContent: 'center', padding: '8px 12px' }} onClick={() => handleToggleNgoApprovalClick(targetUser)}>

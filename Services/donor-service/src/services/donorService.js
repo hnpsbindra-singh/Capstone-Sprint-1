@@ -653,6 +653,119 @@ class DonorService {
   }
 
   /**
+   * Inter-service: Get a donor's sanitized donation history & acceptance/rejection stats
+   */
+  async getDonorHistory(donorId) {
+    const cleanDonorId = String(donorId || '').trim();
+    if (!cleanDonorId) {
+      const err = new Error('donorId is required');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    await this.expireStaleDonations().catch(() => {});
+
+    const escaped = cleanDonorId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const donations = await Donation.find({
+      donorId: { $regex: new RegExp(`^${escaped}$`, 'i') },
+    }).sort({ donatedAt: -1, _id: -1 });
+
+    let fallbackPhone = '';
+    try {
+      const user = await authClient.getUserByUsername(cleanDonorId.toLowerCase());
+      if (user?.mobileNumber) fallbackPhone = String(user.mobileNumber).trim();
+    } catch {
+      // Ignore if auth lookup unavailable or donor username differs
+    }
+
+    let acceptedCount = 0;
+    let deliveredCount = 0;
+    let inProgressCount = 0;
+    let pendingCount = 0;
+    let rejectedCount = 0;
+    let cancelledCount = 0;
+    let expiredCount = 0;
+    let totalUnitsPledged = 0;
+    let totalUnitsDelivered = 0;
+
+    const sanitizedDonations = donations.map((doc) => {
+      const d = typeof doc.toObject === 'function' ? doc.toObject() : doc;
+      const status = (d.status || 'PENDING').toUpperCase();
+      const qty = Number(d.quantity) || 0;
+      const deliveredQty = d.deliveredQuantity != null ? Number(d.deliveredQuantity) : null;
+      totalUnitsPledged += qty;
+
+      if (status === 'DELIVERED') {
+        acceptedCount += 1;
+        deliveredCount += 1;
+        totalUnitsDelivered += deliveredQty != null ? deliveredQty : qty;
+      } else if (status === 'ACCEPTED' || status === 'DISPATCHED') {
+        acceptedCount += 1;
+        inProgressCount += 1;
+      } else if (status === 'REJECTED') {
+        rejectedCount += 1;
+      } else if (status === 'CANCELLED') {
+        cancelledCount += 1;
+      } else if (status === 'EXPIRED') {
+        expiredCount += 1;
+      } else if (status === 'PENDING') {
+        pendingCount += 1;
+      }
+
+      const phone = String(d.donorContactPhone || fallbackPhone || '').trim();
+      if (phone && !fallbackPhone) fallbackPhone = phone;
+
+      return {
+        _id: d._id,
+        id: d._id,
+        donorId: d.donorId,
+        donorContactPhone: phone,
+        ngoRequestId: d.ngoRequestId,
+        ngoTitle: d.ngoTitle || '',
+        ngoContactEmail: d.ngoContactEmail || '',
+        itemName: d.itemName,
+        quantity: qty,
+        deliveredQuantity: deliveredQty,
+        deliveryCondition: d.deliveryCondition || '',
+        status,
+        carrier: d.carrier || '',
+        deliveryMethod: d.deliveryMethod || '',
+        trackingNumber: d.trackingNumber || '',
+        statusReason: d.statusReason || '',
+        donatedAt: d.donatedAt || null,
+        acceptedAt: d.acceptedAt || null,
+        dispatchedAt: d.dispatchedAt || null,
+        deliveredAt: d.deliveredAt || null,
+        rejectedAt: d.rejectedAt || null,
+        cancelledAt: d.cancelledAt || null,
+        expiredAt: d.expiredAt || null,
+      };
+    });
+
+    const reviewedCount = acceptedCount + rejectedCount;
+    const acceptanceRate = reviewedCount > 0 ? Math.round((acceptedCount / reviewedCount) * 100) : null;
+
+    return {
+      donorId: cleanDonorId.toLowerCase(),
+      latestPhone: fallbackPhone,
+      summary: {
+        totalDonations: sanitizedDonations.length,
+        acceptedCount,
+        rejectedCount,
+        deliveredCount,
+        inProgressCount,
+        pendingCount,
+        cancelledCount,
+        expiredCount,
+        totalUnitsPledged,
+        totalUnitsDelivered,
+        acceptanceRate,
+      },
+      donations: sanitizedDonations,
+    };
+  }
+
+  /**
    * Inter-Service: Get single donation by ID
    */
   async getDonationById(id) {

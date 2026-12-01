@@ -71,3 +71,16 @@ export const setNgoApprovalStatus = async (ngoId, isApproved) => {
   return response.data;
 };
 
+export const getUserProfileSheet = async (userId, username) => {
+  if (userId) {
+    const response = await API.get(`/api/admin/users/${encodeURIComponent(userId)}/profile`, {
+      params: username ? { username } : {},
+    });
+    return response.data;
+  }
+  const response = await API.get('/api/admin/user-profile', {
+    params: { username },
+  });
+  return response.data;
+};
+

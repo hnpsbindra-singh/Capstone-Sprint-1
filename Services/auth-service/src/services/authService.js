@@ -245,16 +245,33 @@ class AuthService {
   }
 
   /**
+   * Format a password-stripped user document with creation timestamp fallback
+   */
+  serializeSafeUser(user) {
+    const obj = typeof user.toObject === 'function' ? user.toObject() : { ...user };
+    const objectIdTimestamp =
+      user._id && typeof user._id.getTimestamp === 'function'
+        ? user._id.getTimestamp().getTime()
+        : null;
+    return {
+      ...obj,
+      id: obj._id,
+      memberSince: obj.createdAt || objectIdTimestamp || null,
+    };
+  }
+
+  /**
    * Inter-service lookup: Get user by username without password
    */
   async getUserByUsername(username) {
-    const user = await User.findOne({ username }).select('-password');
+    const cleanUsername = String(username || '').toLowerCase().trim();
+    const user = await User.findOne({ username: cleanUsername }).select('-password');
     if (!user) {
       const err = new Error('User not found');
       err.statusCode = 404;
       throw err;
     }
-    return user;
+    return this.serializeSafeUser(user);
   }
 
   /**
@@ -267,7 +284,7 @@ class AuthService {
       err.statusCode = 404;
       throw err;
     }
-    return user;
+    return this.serializeSafeUser(user);
   }
 
   /**

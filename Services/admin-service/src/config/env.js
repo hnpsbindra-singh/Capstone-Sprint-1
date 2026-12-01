@@ -13,7 +13,7 @@ const config = {
     secret: process.env.JWT_SECRET || 'IAmSonOfGurvinderSinghWithNameHarnimarPreetSinghAge19AndSexMaleWantingAFemale',
   },
   services: {
-    authUrl: process.env.AUTH_URL || 'http://localhost:5001',
+    authUrl: process.env.AUTH_URL || 'https://capstone-sprint-1.vercel.app',
     ngoUrl: process.env.NGO_URL || 'https://ngoservice.vercel.app',
     donorUrl: process.env.DONOR_URL || 'https://donorservice.vercel.app',
     victimUrl: process.env.VICTIM_URL || 'https://victim-service-latest.onrender.com',

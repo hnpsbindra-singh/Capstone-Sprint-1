@@ -226,6 +226,72 @@ class NgoService {
   }
 
   /**
+   * Get full vetted donor profile, acceptance/rejection summary, and past donation history
+   */
+  async getDonorProfile(donorId, ngoId) {
+    const cleanDonorId = String(donorId || '').trim();
+    if (!cleanDonorId) {
+      const err = new Error('donorId is required');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const myRequests = await NgoRequest.find({ ngoId }).select('_id title');
+    const myRequestIdSet = new Set(myRequests.map((r) => String(r._id)));
+    const myRequestTitleMap = Object.fromEntries(myRequests.map((r) => [String(r._id), r.title || '']));
+
+    const [history, authUser] = await Promise.all([
+      donorClient.getDonorHistory(cleanDonorId),
+      authClient.getUserByUsername(cleanDonorId.toLowerCase()).catch(() => null),
+    ]);
+
+    const rawDonations = Array.isArray(history?.donations) ? history.donations : [];
+    const hasDonatedToNgo = rawDonations.some((d) => myRequestIdSet.has(String(d.ngoRequestId)));
+    if (!hasDonatedToNgo) {
+      const err = new Error('Invalid Access: You can only view profiles of donors who pledged to your NGO requests');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const resolvedPhone = String(authUser?.mobileNumber || history?.latestPhone || '').trim();
+    const donations = rawDonations.map((d) => {
+      const isCurrentNgo = myRequestIdSet.has(String(d.ngoRequestId));
+      return {
+        ...d,
+        ngoTitle: d.ngoTitle || myRequestTitleMap[String(d.ngoRequestId)] || '',
+        isCurrentNgo,
+      };
+    });
+
+    return {
+      profile: {
+        name: authUser?.name || cleanDonorId,
+        email: authUser?.username || cleanDonorId.toLowerCase(),
+        mobileNumber: resolvedPhone,
+        role: (authUser?.role || 'DONOR').toUpperCase(),
+        isVerified: authUser ? Boolean(authUser.Isverified) : true,
+        isBlocked: authUser ? Boolean(authUser.isBlocked || authUser.isBlockedFromReporting) : false,
+        isApproved: authUser?.isApproved !== false,
+        memberSince: authUser?.memberSince || null,
+      },
+      summary: history?.summary || {
+        totalDonations: donations.length,
+        acceptedCount: 0,
+        rejectedCount: 0,
+        deliveredCount: 0,
+        inProgressCount: 0,
+        pendingCount: 0,
+        cancelledCount: 0,
+        expiredCount: 0,
+        totalUnitsPledged: 0,
+        totalUnitsDelivered: 0,
+        acceptanceRate: null,
+      },
+      donations,
+    };
+  }
+
+  /**
    * Accept a pending donation, issue 6-digit handoff PIN + 48h dispatch SLA, and sync committed quota
    */
   async acceptDonation(donationId, ngoId) {

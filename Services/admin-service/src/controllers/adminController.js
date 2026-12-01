@@ -152,6 +152,23 @@ class AdminController {
       res.status(status).json({ error: 'Could not update NGO approval status: ' + message });
     }
   }
+
+  async getUserProfile(req, res, next) {
+    try {
+      const identifier = req.params.id || req.query.userId || req.query.username || '';
+      const usernameFallback = req.query.username || '';
+      if (!identifier) {
+        return res.status(400).json({ error: 'User identifier is required' });
+      }
+      const sheet = await adminService.getUserProfileSheet(identifier, usernameFallback);
+      res.json(sheet);
+    } catch (err) {
+      console.error('[Admin User Profile]', err.message);
+      const status = err.response?.status || err.statusCode || 500;
+      const message = err.response?.data?.error || err.response?.data?.message || err.message;
+      res.status(status).json({ error: 'Could not load account profile sheet: ' + message });
+    }
+  }
 }
 
 module.exports = new AdminController();

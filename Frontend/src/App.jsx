@@ -34,11 +34,13 @@ const NgoDashboard = lazy(() => import('./pages/ngo/NgoDashboard'));
 const CreateRequest = lazy(() => import('./pages/ngo/CreateRequest'));
 const MyRequests = lazy(() => import('./pages/ngo/MyRequests'));
 const ManageDonations = lazy(() => import('./pages/ngo/ManageDonations'));
+const DonorProfile = lazy(() => import('./pages/ngo/DonorProfile'));
 
 // Admin Pages (Lazy Loaded)
 const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
 const FloodReports = lazy(() => import('./pages/admin/FloodReports'));
 const ManageVictims = lazy(() => import('./pages/admin/ManageVictims'));
+const UserProfile = lazy(() => import('./pages/admin/UserProfile'));
 const NgoRequests = lazy(() => import('./pages/admin/NgoRequests'));
 const AllDonations = lazy(() => import('./pages/admin/AllDonations'));
 
@@ -93,6 +95,7 @@ function DashboardLayout() {
               <Route path="ngo/create-request" element={<CreateRequest />} />
               <Route path="ngo/my-requests" element={<MyRequests />} />
               <Route path="ngo/manage-donations" element={<ManageDonations />} />
+              <Route path="ngo/donor-profile" element={<DonorProfile />} />
               <Route path="ngo/heatmap" element={<HeatmapPage role="NGO" />} />
             </Route>
 
@@ -101,6 +104,7 @@ function DashboardLayout() {
               <Route path="admin" element={<AdminDashboard />} />
               <Route path="admin/flood-reports" element={<FloodReports />} />
               <Route path="admin/manage-victims" element={<ManageVictims />} />
+              <Route path="admin/account-profile" element={<UserProfile />} />
               <Route path="admin/ngo-requests" element={<NgoRequests />} />
               <Route path="admin/donations" element={<AllDonations />} />
               <Route path="admin/heatmap" element={<HeatmapPage role="ADMIN" />} />

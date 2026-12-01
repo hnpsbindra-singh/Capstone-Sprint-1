@@ -41,6 +41,16 @@ class NgoController {
     }
   }
 
+  async getDonorProfile(req, res, next) {
+    try {
+      const donorId = req.query.donorId || req.params.donorId;
+      const profile = await ngoService.getDonorProfile(donorId, req.user.username);
+      res.json(profile);
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async acceptDonation(req, res, next) {
     try {
       const result = await ngoService.acceptDonation(req.params.id, req.user.username);

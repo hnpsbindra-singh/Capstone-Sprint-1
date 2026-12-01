@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { getAvailableDonations, acceptDonation, rejectDonation, deliverDonation } from '../../api/ngoApi';
 import StatusBadge from '../../components/StatusBadge';
@@ -17,7 +18,8 @@ import {
   MdAccessTime,
   MdCancel,
   MdWarning,
-  MdPhone
+  MdPhone,
+  MdPerson
 } from 'react-icons/md';
 
 const REJECT_PRESETS = [
@@ -28,6 +30,7 @@ const REJECT_PRESETS = [
 ];
 
 const ManageDonations = () => {
+  const navigate = useNavigate();
   const { getUserId } = useAuth();
 
   const [donations, setDonations] = useState([]);
@@ -323,32 +326,29 @@ const ManageDonations = () => {
                   </div>
                   <div className="dt-cell-stack">
                     <span className="dt-cell-primary">{d.itemName || 'N/A'}</span>
-                    <span className="dt-cell-secondary">Donor: {d.donorId || 'Anonymous'}</span>
-                    {d.donorContactPhone ? (
-                      <a
-                        href={`tel:${d.donorContactPhone}`}
-                        onClick={(e) => e.stopPropagation()}
+                    {d.donorId ? (
+                      <button
+                        type="button"
+                        className="dt-action-btn compact-btn"
                         style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
+                          marginTop: '4px',
+                          alignSelf: 'flex-start',
+                          padding: '4px 10px',
                           fontSize: '0.74rem',
-                          fontWeight: 700,
+                          borderColor: '#bae6fd',
+                          backgroundColor: '#f0f9ff',
                           color: '#0369a1',
-                          textDecoration: 'none',
-                          marginTop: '2px',
-                          minHeight: 'unset',
-                          overflowWrap: 'anywhere',
                         }}
-                        title="Call donor"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/ngo/donor-profile?donor=${encodeURIComponent(d.donorId)}`);
+                        }}
                       >
-                        <MdPhone size={12} style={{ flexShrink: 0 }} />
-                        <span>{d.donorContactPhone}</span>
-                      </a>
+                        <MdPerson size={14} style={{ flexShrink: 0 }} />
+                        <span>View Donor Profile</span>
+                      </button>
                     ) : (
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                        Phone: Not provided
-                      </span>
+                      <span className="dt-cell-secondary">Donor: Anonymous</span>
                     )}
                   </div>
                 </div>
@@ -500,37 +500,26 @@ const ManageDonations = () => {
 
                 <div className="admin-card-meta">
                   <span>Qty: <strong style={{ color: '#0284c7' }}>{donation.quantity}</strong></span>
-                  <span className="admin-card-id">Donor: {donation.donorId || 'Anonymous'}</span>
+                  {donation.donorId ? (
+                    <button
+                      type="button"
+                      className="dt-action-btn compact-btn"
+                      style={{
+                        padding: '4px 10px',
+                        fontSize: '0.74rem',
+                        borderColor: '#bae6fd',
+                        backgroundColor: '#f0f9ff',
+                        color: '#0369a1',
+                      }}
+                      onClick={() => navigate(`/ngo/donor-profile?donor=${encodeURIComponent(donation.donorId)}`)}
+                    >
+                      <MdPerson size={14} style={{ flexShrink: 0 }} />
+                      <span>View Donor Profile</span>
+                    </button>
+                  ) : (
+                    <span className="admin-card-id">Donor: Anonymous</span>
+                  )}
                 </div>
-                {donation.donorContactPhone ? (
-                  <a
-                    href={`tel:${donation.donorContactPhone}`}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      color: '#0369a1',
-                      background: 'rgba(2, 132, 199, 0.08)',
-                      border: '1px solid rgba(2, 132, 199, 0.2)',
-                      padding: '4px 9px',
-                      borderRadius: '6px',
-                      alignSelf: 'flex-start',
-                      textDecoration: 'none',
-                      minHeight: 'unset',
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    <MdPhone size={13} style={{ flexShrink: 0 }} />
-                    <span>{donation.donorContactPhone}</span>
-                  </a>
-                ) : (
-                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <MdPhone size={13} style={{ opacity: 0.6 }} />
-                    <span>Donor Phone: Not provided</span>
-                  </div>
-                )}
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <MdAccessTime size={13} style={{ color: '#0284c7' }} />
                   <span>{formatRecordDateTime(donation, ['donatedAt', 'createdAt', 'date'])}</span>

@@ -114,9 +114,23 @@ class DonorController {
 
   async getInternalDonations(req, res, next) {
     try {
-      const { ngoRequestIds, status } = req.query;
+      const { ngoRequestIds, status, donorId } = req.query;
+      if (donorId) {
+        const history = await donorService.getDonorHistory(donorId);
+        return res.json(history.donations);
+      }
       const donations = await donorService.getDonationsByRequestIds({ ngoRequestIds, status });
       res.json(donations);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  async getInternalDonorHistory(req, res, next) {
+    try {
+      const donorId = req.query.donorId || req.params.donorId;
+      const history = await donorService.getDonorHistory(donorId);
+      res.json(history);
     } catch (err) {
       next(err);
     }

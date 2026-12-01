@@ -20,6 +20,7 @@ router.put('/notifications/:id/read', authMiddleware, (req, res, next) => donorC
 
 // Inter-Service Internal endpoints (OpenFeign equivalents)
 router.get('/internal/donations', (req, res, next) => donorController.getInternalDonations(req, res, next));
+router.get('/internal/donor-history', (req, res, next) => donorController.getInternalDonorHistory(req, res, next));
 router.get('/internal/donations/:id', (req, res, next) => donorController.getInternalDonationById(req, res, next));
 router.put('/internal/donations/:id/status', (req, res, next) => donorController.updateInternalDonationStatus(req, res, next));
 router.post('/internal/notifications', (req, res, next) => donorController.createInternalNotification(req, res, next));

@@ -14,7 +14,7 @@ const config = {
   },
   services: {
     donorUrl: process.env.DONOR_URL || 'https://donorservice.vercel.app',
-    authUrl: process.env.AUTH_URL || 'http://localhost:5001',
+    authUrl: process.env.AUTH_URL || 'https://capstone-sprint-1.vercel.app',
     victimUrl: process.env.VICTIM_URL || 'https://victim-service-latest.onrender.com',
   },
   brevo: {
