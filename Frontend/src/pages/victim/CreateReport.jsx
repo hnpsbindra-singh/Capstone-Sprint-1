@@ -44,10 +44,10 @@ const CreateReport = () => {
   const [step, setStep] = useState('process');
 
   const [coords, setCoords] = useState(null);
-  const [addressLabel, setAddressLabel] = useState('Detecting current location...');
-  const [locating, setLocating] = useState(true);
+  const [addressLabel, setAddressLabel] = useState('Location locks automatically when an image is added');
+  const [locating, setLocating] = useState(false);
   const [gpsError, setGpsError] = useState(null);
-  
+
   // Live Camera state
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -58,12 +58,14 @@ const CreateReport = () => {
 
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const gpsRequestIdRef = useRef(0);
 
-  // 1. Automatically fetch & lock current GPS location on mount (no default fallback)
-  const fetchCurrentLocation = () => {
+  // Automatically fetch & lock fresh device GPS strictly when an image is captured/uploaded
+  const fetchLocationForImage = useCallback(() => {
+    const requestId = ++gpsRequestIdRef.current;
     setGpsError(null);
     setCoords(null);
-    setAddressLabel('Detecting current location...');
+    setAddressLabel('Fetching current GPS location for image...');
 
     if (!navigator.geolocation) {
       const msg = 'Geolocation is not supported by your browser. GPS is required to report a flood.';
@@ -71,50 +73,70 @@ const CreateReport = () => {
       setGpsError(msg);
       setAddressLabel('GPS not supported');
       setLocating(false);
-      return;
+      return Promise.resolve(null);
     }
 
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const lat = position.coords.latitude;
-        const lng = position.coords.longitude;
-        setCoords({ lat, lng });
-        setGpsError(null);
+    return new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          if (requestId !== gpsRequestIdRef.current) {
+            resolve(null);
+            return;
+          }
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          setCoords({ lat, lng });
+          setGpsError(null);
 
-        // Reverse geocode to get human-readable city & area
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
-          const data = await res.json();
-          const road = data.address?.road || data.address?.suburb || 'Local Area';
-          const city = data.address?.city || data.address?.town || data.address?.county || 'District';
-          const state = data.address?.state || '';
-          setAddressLabel(`${road}, ${city}${state ? ', ' + state : ''}`);
-        } catch (e) {
-          setAddressLabel(`Coordinates: ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
-        } finally {
+          // Reverse geocode to get human-readable city & area
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+            const data = await res.json();
+            if (requestId !== gpsRequestIdRef.current) {
+              resolve({ lat, lng });
+              return;
+            }
+            const road = data.address?.road || data.address?.suburb || 'Local Area';
+            const city = data.address?.city || data.address?.town || data.address?.county || 'District';
+            const state = data.address?.state || '';
+            setAddressLabel(`${road}, ${city}${state ? ', ' + state : ''}`);
+          } catch (e) {
+            if (requestId === gpsRequestIdRef.current) {
+              setAddressLabel(`Coordinates: ${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+            }
+          } finally {
+            if (requestId === gpsRequestIdRef.current) {
+              setLocating(false);
+            }
+            resolve({ lat, lng });
+          }
+        },
+        (error) => {
+          if (requestId !== gpsRequestIdRef.current) {
+            resolve(null);
+            return;
+          }
+          console.error('Error fetching GPS location:', error);
+          let msg = 'Failed to fetch precise GPS for this image. Turn on device location and re-upload or retake the photo.';
+          if (error?.code === 1) {
+            msg = 'Location permission denied. Allow GPS access and re-upload or retake the photo to lock location.';
+          } else if (error?.code === 2) {
+            msg = 'GPS location is unavailable. Turn on device location services and re-upload or retake the photo.';
+          } else if (error?.code === 3) {
+            msg = 'GPS lock timed out. Ensure location services are on and re-upload or retake the photo.';
+          }
+          toast.error(msg);
+          setCoords(null);
+          setGpsError(msg);
+          setAddressLabel('GPS disabled or unavailable');
           setLocating(false);
-        }
-      },
-      (error) => {
-        console.error('Error fetching GPS location:', error);
-        let msg = 'Failed to get precise GPS. Please turn on device location and allow permission.';
-        if (error?.code === 1) {
-          msg = 'Location permission denied. Please allow GPS access to capture and submit a flood report.';
-        } else if (error?.code === 2) {
-          msg = 'GPS location is unavailable. Please turn on device location services and retry.';
-        } else if (error?.code === 3) {
-          msg = 'GPS lock timed out. Please ensure location services are on and retry.';
-        }
-        toast.error(msg);
-        setCoords(null);
-        setGpsError(msg);
-        setAddressLabel('GPS disabled or unavailable');
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-    );
-  };
+          resolve(null);
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+    });
+  }, []);
 
   // 2. Start Live Camera Stream
   const startCamera = useCallback(async (mode = facingMode) => {
@@ -167,14 +189,9 @@ const CreateReport = () => {
     setCameraActive(false);
   }, []);
 
-  // Fetch GPS on mount
+  // Activate camera when on 'camera' step and no photo preview is active
   useEffect(() => {
-    fetchCurrentLocation();
-  }, []);
-
-  // Activate camera only when on 'camera' step AND live GPS is locked
-  useEffect(() => {
-    if (step === 'camera' && !previewUrl && coords && !locating) {
+    if (step === 'camera' && !previewUrl) {
       startCamera(facingMode);
     } else {
       stopCamera();
@@ -182,22 +199,17 @@ const CreateReport = () => {
     return () => {
       stopCamera();
     };
-  }, [step, previewUrl, coords, locating, startCamera, stopCamera, facingMode]);
+  }, [step, previewUrl, startCamera, stopCamera, facingMode]);
 
   // Flip camera between rear and front
   const toggleCamera = () => {
-    if (!coords || locating) return;
     const nextMode = facingMode === 'environment' ? 'user' : 'environment';
     setFacingMode(nextMode);
     startCamera(nextMode);
   };
 
-  // Capture still frame from live video
+  // Capture still frame from live video & re-fetch locked GPS location
   const capturePhoto = () => {
-    if (!coords || locating) {
-      toast.error('GPS location must be enabled and locked before capturing a photo.');
-      return;
-    }
     if (!videoRef.current) return;
 
     const video = videoRef.current;
@@ -215,20 +227,22 @@ const CreateReport = () => {
         setImageFile(file);
         setPreviewUrl(URL.createObjectURL(blob));
         stopCamera();
-        toast.success('Live photo captured successfully!');
+        toast.success('Photo captured! Locking current GPS location...');
+        fetchLocationForImage();
       }
     }, 'image/jpeg', 0.92);
   };
 
-  // Retake photo
+  // Retake photo (resets image & stale location until new image is added)
   const retakePhoto = () => {
+    gpsRequestIdRef.current += 1;
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setImageFile(null);
     setPreviewUrl(null);
-    if (!coords || locating) {
-      toast.error('Please enable and lock GPS before capturing a live photo.');
-      return;
-    }
+    setCoords(null);
+    setGpsError(null);
+    setLocating(false);
+    setAddressLabel('Location locks automatically when an image is added');
     startCamera(facingMode);
   };
 
@@ -284,28 +298,26 @@ const CreateReport = () => {
       toast.error('Gallery uploads are disabled. Please capture a live camera photo.');
       return;
     }
-    if (!coords || locating) {
-      toast.error('GPS location must be enabled and locked before selecting an image.');
-      return;
-    }
     if (!file.type.startsWith('image/')) {
       toast.error('Please select a valid image file.');
       return;
     }
 
-    toast.loading('Processing and optimizing image...', { id: 'image-opt' });
+    toast.loading('Processing image & fetching GPS location...', { id: 'image-opt' });
     try {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       const { file: optimizedFile, previewUrl: newPreview } = await optimizeImageFile(file);
       setImageFile(optimizedFile);
       setPreviewUrl(newPreview);
       stopCamera();
-      toast.success('Image ready for analysis!', { id: 'image-opt' });
+      toast.success('Image added! Locking fresh GPS location...', { id: 'image-opt' });
+      fetchLocationForImage();
     } catch {
       setImageFile(file);
       setPreviewUrl(URL.createObjectURL(file));
       stopCamera();
       toast.dismiss('image-opt');
+      fetchLocationForImage();
     }
   };
 
@@ -313,7 +325,7 @@ const CreateReport = () => {
     e.preventDefault();
 
     if (locating || !coords || typeof coords.lat !== 'number' || typeof coords.lng !== 'number') {
-      toast.error('Precise GPS location is required. Enable GPS and lock your location before submitting.');
+      toast.error('Precise GPS location is required. Ensure device GPS is enabled and upload/capture the image again.');
       return;
     }
 
@@ -488,11 +500,11 @@ const CreateReport = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '0.25rem' }}>
                   <span style={{ fontSize: '0.75rem', fontWeight: 800, color: 'var(--accent-blue)', textTransform: 'uppercase' }}>Step 1</span>
                   <h3 style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
-                    Automatic GPS Lock & Geocoding
+                    Automatic GPS Lock on Image Upload
                   </h3>
                 </div>
                 <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.5 }}>
-                  Your precise latitude and longitude are recorded in the background so emergency responders and NGOs know the exact point of incident.
+                  Whenever you capture or upload a flood photo, your precise device latitude and longitude are fetched and read-only locked automatically — manual location editing is disabled.
                 </p>
               </div>
             </div>
@@ -605,7 +617,7 @@ const CreateReport = () => {
             </p>
           </div>
 
-          {/* Live GPS Telemetry Bar */}
+          {/* Read-Only Auto-Locked GPS Telemetry Bar */}
           <div
             style={{
               display: 'flex',
@@ -616,8 +628,8 @@ const CreateReport = () => {
               padding: '0.75rem 1rem',
               marginBottom: '1.25rem',
               borderRadius: '10px',
-              background: locating ? '#f8fafc' : coords ? '#f0fdf4' : '#fef2f2',
-              border: `1px solid ${locating ? '#e2e8f0' : coords ? '#bbf7d0' : '#fecaca'}`,
+              background: locating ? '#f0f9ff' : coords ? '#f0fdf4' : gpsError ? '#fef2f2' : '#f8fafc',
+              border: `1px solid ${locating ? '#bae6fd' : coords ? '#bbf7d0' : gpsError ? '#fecaca' : '#e2e8f0'}`,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', minWidth: 0, flex: 1 }}>
@@ -625,31 +637,45 @@ const CreateReport = () => {
                 size={18}
                 className={!locating && coords ? 'gps-pin-captured' : ''}
                 style={{
-                  color: locating ? '#0284c7' : coords ? '#16a34a' : '#dc2626',
+                  color: locating ? '#0284c7' : coords ? '#16a34a' : gpsError ? '#dc2626' : '#64748b',
                   animation: locating ? 'spin 1.2s linear infinite' : undefined,
                   flexShrink: 0
                 }}
               />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '0.78rem', fontWeight: 700, color: '#09090b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {locating ? 'Locking GPS coordinates...' : addressLabel}
+                  {locating ? 'Locking GPS coordinates for image...' : addressLabel}
                 </div>
                 {coords && !locating && (
                   <div style={{ fontSize: '0.7rem', fontFamily: "'JetBrains Mono', monospace", color: '#52525b' }}>
                     {coords.lat.toFixed(5)}° N, {coords.lng.toFixed(5)}° E
                   </div>
                 )}
+                {gpsError && !locating && !coords && (
+                  <div style={{ fontSize: '0.7rem', color: '#b91c1c', marginTop: '2px' }}>
+                    {gpsError}
+                  </div>
+                )}
               </div>
             </div>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={fetchCurrentLocation}
-              disabled={locating}
-              title="Refresh device GPS lock"
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                padding: '4px 10px',
+                borderRadius: '99px',
+                background: locating ? '#e0f2fe' : coords ? '#dcfce7' : gpsError ? '#fee2e2' : '#e2e8f0',
+                color: locating ? '#0369a1' : coords ? '#15803d' : gpsError ? '#b91c1c' : '#475569',
+                flexShrink: 0
+              }}
+              title="Location is fetched automatically when an image is uploaded and cannot be changed manually"
             >
-              <MdRefresh /> {locating ? 'Locating...' : 'Re-lock GPS'}
-            </button>
+              <MdLock size={13} />
+              {locating ? 'Locking GPS...' : coords ? 'Location Locked' : gpsError ? 'GPS Failed' : 'Auto-Locked on Upload'}
+            </span>
           </div>
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -662,7 +688,7 @@ const CreateReport = () => {
                   <span style={{ color: '#dc2626' }}>*</span>
                 </label>
 
-                {isTestGalleryAccount && coords && !locating && !previewUrl && (
+                {isTestGalleryAccount && !previewUrl && (
                   <label
                     className="btn btn-secondary btn-sm"
                     style={{ fontSize: '0.75rem', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: '5px', cursor: 'pointer', margin: 0 }}
@@ -694,36 +720,7 @@ const CreateReport = () => {
                   border: '1.5px solid var(--border-subtle)'
                 }}
               >
-                {/* State 0: GPS Missing or Locating -> Block image capture/upload */}
-                {locating ? (
-                  <div style={{ padding: '2rem 1.25rem', textAlign: 'center', color: '#e2e8f0', width: '100%' }}>
-                    <MdMyLocation style={{ fontSize: '2.5rem', color: '#38bdf8', marginBottom: '0.5rem', animation: 'spin 1.2s linear infinite' }} />
-                    <div style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '0.35rem', color: '#f8fafc' }}>
-                      Locking GPS Location…
-                    </div>
-                    <p style={{ fontSize: '0.825rem', color: '#94a3b8', maxWidth: '360px', margin: '0 auto', lineHeight: 1.45 }}>
-                      Please wait while we acquire your device GPS coordinates. Camera capture unlocks once your location is verified.
-                    </p>
-                  </div>
-                ) : !coords ? (
-                  <div style={{ padding: '2rem 1.25rem', textAlign: 'center', color: '#e2e8f0', width: '100%' }}>
-                    <MdLock style={{ fontSize: '2.75rem', color: '#f87171', marginBottom: '0.5rem' }} />
-                    <div style={{ fontSize: '1rem', fontWeight: 800, marginBottom: '0.35rem', color: '#fca5a5' }}>
-                      GPS Location Required
-                    </div>
-                    <p style={{ fontSize: '0.825rem', color: '#cbd5e1', maxWidth: '380px', margin: '0 auto 1.25rem auto', lineHeight: 1.45 }}>
-                      {gpsError || 'GPS is turned off or permission was denied. Flood image capture and submission are disabled without a live GPS lock.'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={fetchCurrentLocation}
-                      className="btn btn-primary btn-sm"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-                    >
-                      <MdMyLocation /> Enable & Re-lock GPS
-                    </button>
-                  </div>
-                ) : previewUrl ? (
+                {previewUrl ? (
                   <div style={{ 
                     width: '100%', 
                     position: 'relative', 
@@ -785,11 +782,32 @@ const CreateReport = () => {
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#34d399', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                          <MdCheckCircle /> Ready for Analysis
+                        <span
+                          style={{
+                            fontSize: '0.75rem',
+                            fontWeight: 800,
+                            color: locating ? '#38bdf8' : coords ? '#34d399' : '#f87171',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '5px'
+                          }}
+                        >
+                          {locating ? (
+                            <>
+                              <MdMyLocation style={{ animation: 'spin 1.2s linear infinite' }} /> Locking GPS Coordinates...
+                            </>
+                          ) : coords ? (
+                            <>
+                              <MdCheckCircle /> Ready for Analysis
+                            </>
+                          ) : (
+                            <>
+                              <MdWarning /> GPS Failed — Re-upload or Retake Photo
+                            </>
+                          )}
                         </span>
                         <span style={{ fontSize: '0.72rem', fontFamily: 'monospace', color: '#94a3b8' }}>
-                          {coords ? `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}` : 'Locating...'}
+                          {locating ? 'Fetching...' : coords ? `${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}` : 'No GPS lock'}
                         </span>
                       </div>
                       <div style={{ fontSize: '0.78rem', color: '#f1f5f9', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -817,7 +835,7 @@ const CreateReport = () => {
                       >
                         <MdRefresh /> Retry Camera
                       </button>
-                      {isTestGalleryAccount && coords && !locating && (
+                      {isTestGalleryAccount && (
                         <label
                           className="btn btn-secondary btn-sm"
                           style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', margin: 0 }}
@@ -891,7 +909,7 @@ const CreateReport = () => {
                       <button
                         type="button"
                         onClick={capturePhoto}
-                        disabled={!coords || locating}
+                        disabled={!cameraActive || locating}
                         aria-label="Capture flood photo"
                         style={{ 
                           width: '64px', 
@@ -913,7 +931,7 @@ const CreateReport = () => {
                         <MdCameraAlt />
                       </button>
 
-                      {isTestGalleryAccount && coords && !locating ? (
+                      {isTestGalleryAccount ? (
                         <label
                           style={{
                             width: '42px',
@@ -967,7 +985,7 @@ const CreateReport = () => {
                   >
                     <MdCameraAlt /> Retake Live Photo
                   </button>
-                  {isTestGalleryAccount && coords && !locating && (
+                  {isTestGalleryAccount && (
                     <label
                       className="btn btn-secondary"
                       style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', fontSize: '0.85rem', padding: '0.65rem', cursor: 'pointer', margin: 0 }}
@@ -991,11 +1009,11 @@ const CreateReport = () => {
               <div style={{ fontSize: '0.825rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
                 {isTestGalleryAccount ? (
                   <>
-                    <strong style={{ color: 'var(--text-primary)' }}>Test Account Enabled:</strong> You may capture a live camera photo or upload an image from files once GPS is locked.
+                    <strong style={{ color: 'var(--text-primary)' }}>Automatic Read-Only GPS Lock:</strong> Every image you capture or upload automatically re-fetches and locks your current GPS coordinates. Manual location changes are disabled.
                   </>
                 ) : (
                   <>
-                    <strong style={{ color: 'var(--text-primary)' }}>Live Verification:</strong> Image is captured directly from your device sensor with live GPS verification. Gallery uploads are disabled.
+                    <strong style={{ color: 'var(--text-primary)' }}>Live Sensor Verification:</strong> Fresh GPS coordinates are fetched automatically whenever a live camera photo is captured and cannot be edited manually. Gallery uploads are disabled.
                   </>
                 )}
               </div>
